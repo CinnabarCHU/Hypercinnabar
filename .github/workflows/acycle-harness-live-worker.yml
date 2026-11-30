@@ -30,6 +30,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && steps.request.outputs.output != ''
         with:
+          retention-days: 1
           name: matlab-validation
           path: ${{ steps.request.outputs.output }}/
           include-hidden-files: true
