@@ -1,0 +1,25 @@
+name: Delete Actions artifacts and preserve run history
+on:
+  push:
+    branches: [maintenance/artifact-cleanup-20261130]
+    paths:
+      - .github/workflows/delete-actions-artifacts.yml
+      - maintenance/delete_artifacts.py
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: one-time-actions-artifact-cleanup
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify preserved release, delete artifacts, and check run history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRESERVED_RELEASE_ASSETS: '{"Acycle_GUI_Harness_build_input_514d059.zip":{"bytes":161409566,"sha256":"3beb99c1fefa1d90d434c564c933f926fe2cdbe7a127f408e4592f6b64ff1830"},"Acycle_Harness_Portable_0.7.1_arm64.zip":{"bytes":747779264,"sha256":"cc79f0b97a4459d8f68f6faaa0d21ccf3eaf40fe1448f2e6d69123529cb88765"},"Acycle_Portable_0.7.1_validation_receipts.zip":{"bytes":88248,"sha256":"21b2d2f89bdfcd8f3df89afdaa056a688faee0f465b304c9ad55c0db82f255e7"},"ARCHIVE_PROVENANCE.json":{"bytes":2041,"sha256":"ccd3b1f8eea3f0f22e4f893b6c8510a6627854539dfc8f507a1bc8dafc2bdbc0"},"README.zh-CN.md":{"bytes":3735,"sha256":"dc14aa398d1a19a57f5b8f103fff207c06de67b226590eb084b28c3388fdb2b7"},"SHA256SUMS":{"bytes":579,"sha256":"8c9f29862f18dcb9ce044f9e28a860f5eda13acafa6181cc2dcf645668cf2b1f"},"VALIDATION.md":{"bytes":1178,"sha256":"a52e97b8b115c432ea048269589eda3ee674d75208f5a75cee6147a825d6d921"}}'
+        run: python3 maintenance/delete_artifacts.py
