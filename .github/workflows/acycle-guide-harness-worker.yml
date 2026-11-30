@@ -29,6 +29,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 1
           name: scientific-result
           path: ${{ runner.temp }}/study/outputs/
           if-no-files-found: error
