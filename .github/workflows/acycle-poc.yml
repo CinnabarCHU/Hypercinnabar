@@ -46,11 +46,13 @@ jobs:
           command: addpath(fullfile(pwd,'tests')); cd(fullfile(getenv('RUNNER_TEMP'),'acycle')); test_code_only_poc;
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: Acycle-GUIDE-free-PoC
           path: ${{ runner.temp }}/acycle
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
+          retention-days: 1
           name: Acycle-desktop-check
           path: ${{ runner.temp }}/acycle-preview.png
           if-no-files-found: error

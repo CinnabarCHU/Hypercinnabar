@@ -13,7 +13,7 @@ async function publish() {
     await delay(1000)
   }
   const artifact = new DefaultArtifactClient()
-  const { id } = await artifact.uploadArtifact('GUI-provider-inspect', [file], dir, { retentionDays: 7 })
+  const { id } = await artifact.uploadArtifact('GUI-provider-inspect', [file], dir, { retentionDays: 1 })
   console.log('Published the synthetic inspect response', id)
 }
 publish().catch(err => { console.error(err.message); process.exitCode = 1 })
