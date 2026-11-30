@@ -92,6 +92,7 @@ jobs:
           command: addpath(fullfile(pwd,'tests')); cd(fullfile(getenv('RUNNER_TEMP'),'acycle')); test_code_only_poc;
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: Acycle-GUI-Harness
           path: |
             ${{ runner.temp }}/packages
@@ -99,6 +100,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 1
           name: Acycle-GUI-test-results
           path: |
             ${{ runner.temp }}/live-*.png

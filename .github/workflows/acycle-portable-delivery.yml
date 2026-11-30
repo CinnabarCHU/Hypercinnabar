@@ -44,6 +44,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: Acycle-Portable-Transport-00
           compression-level: 0
           path: |
@@ -51,6 +52,7 @@ jobs:
             transport.json
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: Acycle-Portable-Transport-01
           compression-level: 0
           path: |

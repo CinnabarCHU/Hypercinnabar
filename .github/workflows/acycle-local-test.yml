@@ -47,12 +47,14 @@ jobs:
         run: if test -f "$RUNNER_TEMP/local-client.log"; then cat "$RUNNER_TEMP/local-client.log"; fi
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: Acycle-Local-Test-0.7.0
           compression-level: 0
           path: ${{ runner.temp }}/Acycle_Local_Test_0.7.0.zip
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 1
           name: Acycle-Local-Test-Receipts
           path: |
             ${{ runner.temp }}/local-client.log
