@@ -53,6 +53,7 @@ jobs:
           command: addpath('matlab'); p=getenv('PROFILE'); if startsWith(p,'pair'), compute_wtc(str2double(p(5:end)),fullfile(pwd,'upstream'),fullfile(pwd,'reference'),fullfile(pwd,'fields','wtc')); else, compute_fields(p,fullfile(pwd,'upstream'),fullfile(pwd,'reference'),fullfile(pwd,'fields',p)); end
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: fields-${{ matrix.label }}
           path: fields
           if-no-files-found: error

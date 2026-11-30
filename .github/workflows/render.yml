@@ -31,5 +31,5 @@ jobs:
         with:
           name: drawings-${{ matrix.group }}
           path: stage
-          retention-days: 4
+          retention-days: 1
           if-no-files-found: error
