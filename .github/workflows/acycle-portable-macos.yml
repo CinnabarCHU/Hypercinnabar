@@ -80,11 +80,13 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: Acycle-Harness-Portable-macOS-arm64
           compression-level: 0
           path: ${{ runner.temp }}/Acycle_Harness_Portable_0.7.1_arm64.zip
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: Acycle-Portable-Transport-00
           compression-level: 0
           path: |
@@ -92,6 +94,7 @@ jobs:
             ${{ runner.temp }}/transport.json
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: Acycle-Portable-Transport-01
           compression-level: 0
           path: |
@@ -100,6 +103,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 1
           name: Acycle-Portable-macOS-Receipts
           path: |
             ${{ runner.temp }}/portable-client.log
