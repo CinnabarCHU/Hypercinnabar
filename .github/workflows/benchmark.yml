@@ -30,6 +30,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 1
           name: portable-scores
           path: .results/python/**/score.json
           include-hidden-files: true
@@ -62,6 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 1
           name: astrochron-scores
           path: .results/r/**/score.json
           include-hidden-files: true
@@ -108,6 +110,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 1
           name: acycle-${{ matrix.label }}-scores
           path: .results/matlab/**/score.json
           include-hidden-files: true
