@@ -129,5 +129,6 @@ jobs:
       - name: Keep numeric spectra
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: example-spectra-${{ matrix.label }}
           path: example-spectrum-*.csv
