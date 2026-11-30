@@ -1,0 +1,24 @@
+name: Archive existing Acycle portable release
+on:
+  push:
+    branches: [maintenance/acycle-release-archive-20261130]
+    paths:
+      - .github/workflows/publish-acycle.yml
+      - maintenance/publish_acycle.py
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: acycle-portable-071-release-archive
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preserve original binaries and verify Release downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 maintenance/publish_acycle.py
