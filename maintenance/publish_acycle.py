@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 import urllib.request
 import zipfile
 
@@ -25,7 +26,8 @@ def gh(*args):
 
 
 def api(path):
-    return json.loads(gh("api", path))
+    separator = "&" if "?" in path else "?"
+    return json.loads(gh("api", path + separator + "_verification=" + str(time.time_ns()), "-H", "Cache-Control: no-cache"))
 
 
 def sha256(path):
