@@ -1,0 +1,22 @@
+{
+  "pdf_pages": 3464,
+  "file_bytes": 242754763,
+  "sha256": "5ffa9809517c5b8bdfb5f964c47bc34fdc89f55ddeb6fa8c4697a1213fed054e",
+  "source_documents": 100,
+  "source_leaves_with_exact_publisher_URI_and_digest": 2542,
+  "url_errors": [],
+  "embedded_bitmap_placements": 1410,
+  "individual_bitmaps_covering_95pct_of_any_output_page": 0,
+  "smear_pdf_cell_comparison": {
+    "pages": 26,
+    "cells": 25194,
+    "nonempty": 12842,
+    "blank": 12352,
+    "differences": 0,
+    "first_differences": []
+  },
+  "distinct_hashed_latex_art_inputs": 3265,
+  "missing_or_changed_art_inputs": [],
+  "bookmarks": 2659,
+  "note": "Native PDF cell comparison checks agreement with the saved reading, including all empty entries. Source transcription accuracy is independent."
+}

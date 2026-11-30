@@ -1,0 +1,19 @@
+{
+  "sites": 11,
+  "pages": 26,
+  "rows": 1156,
+  "cells": 25194,
+  "new_visual_decisions": 651,
+  "changed_value_vs_previous": 563,
+  "current_statuses": {
+    "visual_reading": 415,
+    "source_numeric_token": 8203,
+    "source_lithology_marker": 1150,
+    "no_text_low_ink": 12311,
+    "source_trace_symbol": 1752,
+    "source_identifier_token": 1127,
+    "visual_blank": 41,
+    "visual_dash": 38,
+    "visual_trace": 157
+  }
+}

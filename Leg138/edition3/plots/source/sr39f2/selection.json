@@ -1,0 +1,33 @@
+{
+  "corrected_table_rows": 2472,
+  "cd_table_rows": 197,
+  "selection_counts": {
+    "legend_series": 1788,
+    "848C_caption_only": 14,
+    "caption_excludes_848D": 670
+  },
+  "outside_frame_in_legend_series": 15,
+  "site_counts": {
+    "844": 235,
+    "845": 102,
+    "846": 266,
+    "847": 167,
+    "848": 684,
+    "849": 226,
+    "850": 292,
+    "851": 226,
+    "852": 109,
+    "853": 132,
+    "854": 33
+  },
+  "source_print_bbox_top_left_pt": [
+    48,
+    46,
+    556,
+    478
+  ],
+  "corrected_url": "https://www-odp.tamu.edu/publications/138_SR/39_02.txt",
+  "corrected_source_sha256": "666e1f848bc6233c7dd888173f61586f6a615136df748b4e2a4aadbac12e56ce",
+  "cd_source_sha256": "30a6656dcd0aa35174285fb9ed831ffe61318d09564f44abfcc97df833b54a83",
+  "paper_url": "https://www-odp.tamu.edu/publications/138_SR/VOLUME/CHAPTERS/sr138_39.pdf#page=4"
+}

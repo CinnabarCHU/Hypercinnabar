@@ -1,0 +1,75 @@
+{
+  "title": "ODP Leg 138 research corpus and typeset publication",
+  "release": "Leg138 edition 3",
+  "source_editions": [
+    "SP",
+    "PR",
+    "IR",
+    "SR"
+  ],
+  "sites": [
+    844,
+    845,
+    846,
+    847,
+    848,
+    849,
+    850,
+    851,
+    852,
+    853,
+    854
+  ],
+  "maintained_catalog_parent": "16c20bbcba8068627cf9379e6f4e7120c285c84b",
+  "publication": {
+    "main": "latex/main.tex",
+    "build": "python latex/build.py --output ODP138_Modern.pdf",
+    "source_documents": 100,
+    "physical_source_leaves": 2542,
+    "identified_printed_folios": 2432,
+    "modern_pages": 3464,
+    "page_map": "latex/page_map.csv"
+  },
+  "query": {
+    "entry": "index.html",
+    "command": "python api/leg138.py serve",
+    "schema": "api/schema.json",
+    "counts": {
+      "documents": 100,
+      "pages": 2542,
+      "lines": 493600,
+      "readings": 1513,
+      "legacy_datasets": 844,
+      "published_media_streams": 4711,
+      "published_media_rows": 1798001
+    },
+    "access": "Read-only local JSON. Published files and reviewed readings remain separate."
+  },
+  "figures": {
+    "numbered_print_figures": 1206,
+    "print_appearances": 1289,
+    "scientific_figure_ids": 123,
+    "scientific_leaf_methods": {
+      "data_redraw": 98,
+      "partial_data_redraw": 38
+    },
+    "registry": "plots/manifest.csv",
+    "print_registry": "graphics/objects.csv"
+  },
+  "raw_inputs": {
+    "publisher_index": "sources/documents.csv",
+    "archived_witnesses": "sources/backup_archives.csv",
+    "native_optical_index": "sources/photos/manifest.csv",
+    "companion_members": "media/members.csv"
+  },
+  "acceptance": {
+    "query": "validation/query.json",
+    "publication": "validation/publication.json",
+    "table_coverage": "validation/tables.csv",
+    "low_level_data": "media/verification.json",
+    "independent_observations": "validation/source_checks/data_receipts.json",
+    "numerical_plot_regeneration": "plots/checks/offline_rebuild.json",
+    "independent_compilations": "validation/reproducibility.json"
+  },
+  "scope_note": "Research publication. Machine-derived text, geometry, chart digitization, and human collation have separate evidence and statuses."
+}

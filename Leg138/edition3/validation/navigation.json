@@ -1,0 +1,31 @@
+{
+  "crosswalk_pages": 3464,
+  "checks": [
+    [
+      "file",
+      "SR39",
+      4,
+      "ODP138_Modern.pdf#page=3248"
+    ],
+    [
+      "file",
+      "IRSmear845",
+      2,
+      "ODP138_Modern.pdf#page=1775"
+    ],
+    [
+      "http",
+      "SR39",
+      4,
+      "ODP138_Modern.pdf#page=3248"
+    ],
+    [
+      "http",
+      "IRSmear845",
+      2,
+      "ODP138_Modern.pdf#page=1775"
+    ]
+  ],
+  "scope": "Chromium navigation using the standalone local HTML and live standard-library HTTP service. Checks URLs and source crosswalk. PDF pagination verification is separate.",
+  "optional_pdf_help": true
+}

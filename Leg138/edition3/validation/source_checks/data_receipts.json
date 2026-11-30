@@ -1,0 +1,654 @@
+{
+  "documents": 100,
+  "publisher_pdf_hashes_rechecked": 100,
+  "sqlite": {
+    "corpus": {
+      "documents": 100,
+      "pages": 2542,
+      "lines": 493600,
+      "readings": 1513,
+      "vcd_rotated_folios_checked": 592
+    },
+    "science": {
+      "datasets": 844,
+      "items": 1833
+    }
+  },
+  "smear": {
+    "sites": 11,
+    "pages": 26,
+    "sample_rows": 1156,
+    "cells": 25194,
+    "reviewed": 651,
+    "changed_literals": 563,
+    "current_statuses": {
+      "visual_reading": 415,
+      "source_numeric_token": 8203,
+      "source_lithology_marker": 1150,
+      "no_text_low_ink": 12311,
+      "source_trace_symbol": 1752,
+      "source_identifier_token": 1127,
+      "visual_blank": 41,
+      "visual_dash": 38,
+      "visual_trace": 157
+    },
+    "baseline_statuses": {
+      "source_identifier_token": 1156,
+      "source_numeric_token": 8203,
+      "source_lithology_marker": 1150,
+      "no_text_low_ink": 12311,
+      "source_trace_symbol": 1752,
+      "check_composition_token": 438,
+      "ink_without_text": 169,
+      "check_lithology_token": 6,
+      "check_depth_token": 9
+    },
+    "typed_literals": {
+      "identifier": 1156,
+      "numeric literal": 8583,
+      "lithology code": 1156,
+      "empty": 12352,
+      "trace": 1909,
+      "dash": 38
+    }
+  },
+  "electronic": {
+    "datasets": 4711,
+    "rows": 1798001,
+    "schemas": 218,
+    "rows_by_series": {
+      "IR": 1622452,
+      "SR": 175549
+    },
+    "distribution_members": 4898,
+    "datasets_not_in_distributor_member_list": 0,
+    "separately_indexed_series": {}
+  },
+  "receipts": [
+    {
+      "case": "independent carbonate runs on one sample",
+      "sample_row": {
+        "sample_row_id": "IR11.T11:r001",
+        "item_id": "IR11.T11",
+        "site": "846",
+        "source_row": "1",
+        "row_kind": "sample",
+        "reported_hole": "846B",
+        "sample_label": "1H-1,104-106",
+        "depth_mbsf": "1.05",
+        "depth_mcd": "1.05",
+        "run_1_carbonate_pct": "61.67",
+        "run_2_carbonate_pct": "59.75",
+        "run_3_carbonate_pct": "",
+        "published_absolute_difference_pct": "1.92",
+        "witness": "chapter_page_via_collated_site846",
+        "source_path": "VOLUME/CHAPTERS/ir138_11.pdf",
+        "source_line": "",
+        "chapter_pdf_page": "37",
+        "printed_page": "301",
+        "pdf_row_y_pt": ""
+      },
+      "values": [
+        {
+          "dataset_id": "IR.carbonate_repeat_runs",
+          "ordinal": 51,
+          "origin": "edition",
+          "version_role": "separate_carbonate_runs",
+          "evidence": [
+            {
+              "doc_id": "IR11",
+              "pdf_page": 37,
+              "printed_folio": "301",
+              "folio_status": "reviewed_printed_folio",
+              "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/ir138_11.pdf#page=37",
+              "sha256": "9029db07c07283a3d30eb8ddb9ed4c075771f31cc48927876a5d6ee9f4cbc268",
+              "scope": "record_in_publication",
+              "bbox_pt": null
+            },
+            {
+              "local_path": "ir/primary/VOLUME/CHAPTERS/ir138_11.pdf",
+              "url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/ir138_11.pdf",
+              "sha256": "9029db07c07283a3d30eb8ddb9ed4c075771f31cc48927876a5d6ee9f4cbc268",
+              "scope": "indexed_source_witness",
+              "first_line": null,
+              "last_line": null
+            }
+          ],
+          "record_identifiers": {
+            "site": "846",
+            "run_record_id": "IR11.T11:r001:run1",
+            "published_run_number": "1",
+            "sample_row_id": "IR11.T11:r001",
+            "source_row": "1"
+          },
+          "field": "carbonate_pct",
+          "value": "61.67",
+          "source_literal": "61.67",
+          "unit": "%",
+          "unit_status": "named_in_field_or_published_context",
+          "status": "reported_in_selected_version"
+        },
+        {
+          "dataset_id": "IR.carbonate_repeat_runs",
+          "ordinal": 52,
+          "origin": "edition",
+          "version_role": "separate_carbonate_runs",
+          "evidence": [
+            {
+              "doc_id": "IR11",
+              "pdf_page": 37,
+              "printed_folio": "301",
+              "folio_status": "reviewed_printed_folio",
+              "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/ir138_11.pdf#page=37",
+              "sha256": "9029db07c07283a3d30eb8ddb9ed4c075771f31cc48927876a5d6ee9f4cbc268",
+              "scope": "record_in_publication",
+              "bbox_pt": null
+            },
+            {
+              "local_path": "ir/primary/VOLUME/CHAPTERS/ir138_11.pdf",
+              "url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/ir138_11.pdf",
+              "sha256": "9029db07c07283a3d30eb8ddb9ed4c075771f31cc48927876a5d6ee9f4cbc268",
+              "scope": "indexed_source_witness",
+              "first_line": null,
+              "last_line": null
+            }
+          ],
+          "record_identifiers": {
+            "site": "846",
+            "run_record_id": "IR11.T11:r001:run2",
+            "published_run_number": "2",
+            "sample_row_id": "IR11.T11:r001",
+            "source_row": "1"
+          },
+          "field": "carbonate_pct",
+          "value": "59.75",
+          "source_literal": "59.75",
+          "unit": "%",
+          "unit_status": "named_in_field_or_published_context",
+          "status": "reported_in_selected_version"
+        }
+      ]
+    },
+    {
+      "case": "smear slide with per-field coordinates, units and status",
+      "fields": [
+        {
+          "cell_id": "S846.P01.R003.C01",
+          "row_id": "S846.P01.R003",
+          "site": "846",
+          "pdf_page": "1",
+          "printed_page": "669",
+          "page_row": "3",
+          "column_ordinal": "1",
+          "field_key": "sample_label",
+          "x0_pt": "28.5",
+          "y0_pt": "170.5",
+          "x1_pt": "72.5",
+          "y1_pt": "181.0",
+          "source_ocr_literal": "B-l-01,5",
+          "status": "visual_reading",
+          "interior_dark_pixels": "90",
+          "edition_reading": "B-1-01, 5",
+          "reading_evidence": "visual_publisher_cell",
+          "prior_status": "source_identifier_token",
+          "prior_edition_reading": "B-l-01,5",
+          "prior_evidence": "source text layer and located cell",
+          "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+          "source_sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+          "sample_key": "138-846B-1-1,5",
+          "unit": "",
+          "document_id": "IRSmear846",
+          "edition": "current",
+          "evidence": {
+            "doc_id": "IRSmear846",
+            "pdf_page": 1,
+            "printed_folio": "669",
+            "folio_status": "registered_smear_plate_folio",
+            "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+            "sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+            "scope": "smear_cell",
+            "bbox_pt": [
+              28.5,
+              170.5,
+              72.5,
+              181.0
+            ]
+          }
+        },
+        {
+          "cell_id": "S846.P01.R003.C02",
+          "row_id": "S846.P01.R003",
+          "site": "846",
+          "pdf_page": "1",
+          "printed_page": "669",
+          "page_row": "3",
+          "column_ordinal": "2",
+          "field_key": "depth_mbsf",
+          "x0_pt": "72.5",
+          "y0_pt": "170.5",
+          "x1_pt": "100.0",
+          "y1_pt": "181.0",
+          "source_ocr_literal": ".05",
+          "status": "source_numeric_token",
+          "interior_dark_pixels": "43",
+          "edition_reading": ".05",
+          "reading_evidence": "source text layer and located cell",
+          "prior_status": "source_numeric_token",
+          "prior_edition_reading": ".05",
+          "prior_evidence": "source text layer and located cell",
+          "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+          "source_sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+          "sample_key": "138-846B-1-1,5",
+          "unit": "m below seafloor",
+          "document_id": "IRSmear846",
+          "edition": "current",
+          "evidence": {
+            "doc_id": "IRSmear846",
+            "pdf_page": 1,
+            "printed_folio": "669",
+            "folio_status": "registered_smear_plate_folio",
+            "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+            "sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+            "scope": "smear_cell",
+            "bbox_pt": [
+              72.5,
+              170.5,
+              100.0,
+              181.0
+            ]
+          }
+        },
+        {
+          "cell_id": "S846.P01.R003.C18",
+          "row_id": "S846.P01.R003",
+          "site": "846",
+          "pdf_page": "1",
+          "printed_page": "669",
+          "page_row": "3",
+          "column_ordinal": "18",
+          "field_key": "biogenic_foraminifers",
+          "x0_pt": "413.0",
+          "y0_pt": "170.5",
+          "x1_pt": "434.0",
+          "y1_pt": "181.0",
+          "source_ocr_literal": "37",
+          "status": "source_numeric_token",
+          "interior_dark_pixels": "29",
+          "edition_reading": "37",
+          "reading_evidence": "source text layer and located cell",
+          "prior_status": "source_numeric_token",
+          "prior_edition_reading": "37",
+          "prior_evidence": "source text layer and located cell",
+          "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+          "source_sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+          "sample_key": "138-846B-1-1,5",
+          "unit": "%",
+          "document_id": "IRSmear846",
+          "edition": "current",
+          "evidence": {
+            "doc_id": "IRSmear846",
+            "pdf_page": 1,
+            "printed_folio": "669",
+            "folio_status": "registered_smear_plate_folio",
+            "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+            "sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+            "scope": "smear_cell",
+            "bbox_pt": [
+              413.0,
+              170.5,
+              434.0,
+              181.0
+            ]
+          }
+        },
+        {
+          "cell_id": "S846.P01.R003.C19",
+          "row_id": "S846.P01.R003",
+          "site": "846",
+          "pdf_page": "1",
+          "printed_page": "669",
+          "page_row": "3",
+          "column_ordinal": "19",
+          "field_key": "biogenic_nannofossils",
+          "x0_pt": "434.0",
+          "y0_pt": "170.5",
+          "x1_pt": "455.0",
+          "y1_pt": "181.0",
+          "source_ocr_literal": "40",
+          "status": "source_numeric_token",
+          "interior_dark_pixels": "40",
+          "edition_reading": "40",
+          "reading_evidence": "source text layer and located cell",
+          "prior_status": "source_numeric_token",
+          "prior_edition_reading": "40",
+          "prior_evidence": "source text layer and located cell",
+          "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+          "source_sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+          "sample_key": "138-846B-1-1,5",
+          "unit": "%",
+          "document_id": "IRSmear846",
+          "edition": "current",
+          "evidence": {
+            "doc_id": "IRSmear846",
+            "pdf_page": 1,
+            "printed_folio": "669",
+            "folio_status": "registered_smear_plate_folio",
+            "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+            "sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+            "scope": "smear_cell",
+            "bbox_pt": [
+              434.0,
+              170.5,
+              455.0,
+              181.0
+            ]
+          }
+        }
+      ],
+      "sample_baseline": {
+        "cell_id": "S846.P01.R003.C01",
+        "row_id": "S846.P01.R003",
+        "site": "846",
+        "pdf_page": "1",
+        "printed_page": "669",
+        "page_row": "3",
+        "column_ordinal": "1",
+        "field_key": "sample_label",
+        "x0_pt": "28.5",
+        "y0_pt": "170.5",
+        "x1_pt": "72.5",
+        "y1_pt": "181.0",
+        "source_ocr_literal": "B-l-01,5",
+        "status": "source_identifier_token",
+        "interior_dark_pixels": "90",
+        "edition_reading": "B-l-01,5",
+        "reading_evidence": "source text layer and located cell",
+        "document_id": "IRSmear846",
+        "edition": "baseline",
+        "evidence": {
+          "doc_id": "IRSmear846",
+          "pdf_page": 1,
+          "printed_folio": "669",
+          "folio_status": "registered_smear_plate_folio",
+          "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+          "sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+          "scope": "smear_cell",
+          "bbox_pt": [
+            28.5,
+            170.5,
+            72.5,
+            181.0
+          ]
+        }
+      }
+    },
+    {
+      "case": "published and corrected versions of the same SR table",
+      "records": [
+        {
+          "version": "CD",
+          "first_sample": {
+            "dataset_id": "SR.C39.TABLE2.CD",
+            "ordinal": 1,
+            "origin": "edition",
+            "version_role": "published_disc_version",
+            "evidence": [
+              {
+                "doc_id": "SR39",
+                "pdf_page": 3,
+                "printed_folio": "799",
+                "folio_status": "prior_edition_folio",
+                "source_url": "https://www-odp.tamu.edu/publications/138_SR/VOLUME/CHAPTERS/sr138_39.pdf#page=3",
+                "sha256": "18e62011cec4125cbda4aa8720b62e7658b64e910a9c917587d8e196d1e98d89",
+                "scope": "table_anchor",
+                "bbox_pt": null
+              },
+              {
+                "local_path": "sr/primary/official/VOLUME/DATA/CHAP39/138150T2.TXT",
+                "url": "https://www-odp.tamu.edu/publications/138_SR/VOLUME/DATA/CHAP39/138150T2.TXT",
+                "sha256": "30a6656dcd0aa35174285fb9ed831ffe61318d09564f44abfcc97df833b54a83",
+                "scope": "indexed_source_witness",
+                "first_line": 5,
+                "last_line": 5
+              }
+            ],
+            "record": {
+              "record_no": 1,
+              "first_line": 5,
+              "last_line": 5,
+              "sites": "844",
+              "values": {
+                "sample": "844B-1H-1, 0-150",
+                "depth_mbsf": "0.75",
+                "depth_offset_m": "0.0",
+                "depth_mcd": "0.75",
+                "age_ma": "0.0955",
+                "laboratory_id": "S93/1059",
+                "d18o": "0.58",
+                "d13c": "0.19"
+              }
+            }
+          },
+          "site846_sample": []
+        },
+        {
+          "version": "CORRECTED",
+          "first_sample": {
+            "dataset_id": "SR.C39.TABLE2.CORRECTED",
+            "ordinal": 1,
+            "origin": "edition",
+            "version_role": "publisher_corrected_distribution_2000",
+            "evidence": [
+              {
+                "doc_id": "SR39",
+                "pdf_page": 3,
+                "printed_folio": "799",
+                "folio_status": "prior_edition_folio",
+                "source_url": "https://www-odp.tamu.edu/publications/138_SR/VOLUME/CHAPTERS/sr138_39.pdf#page=3",
+                "sha256": "18e62011cec4125cbda4aa8720b62e7658b64e910a9c917587d8e196d1e98d89",
+                "scope": "table_anchor",
+                "bbox_pt": null
+              },
+              {
+                "local_path": "sr/primary/official/39_02.txt",
+                "url": "https://www-odp.tamu.edu/publications/138_SR/39_02.txt",
+                "sha256": "666e1f848bc6233c7dd888173f61586f6a615136df748b4e2a4aadbac12e56ce",
+                "scope": "indexed_source_witness",
+                "first_line": 5,
+                "last_line": 5
+              }
+            ],
+            "record": {
+              "record_no": 1,
+              "first_line": 5,
+              "last_line": 5,
+              "sites": "844",
+              "values": {
+                "sample": "844B-1H-1,0-150",
+                "depth_mbsf": "0.75",
+                "depth_offset_m": "0.0",
+                "depth_mcd": "0.75",
+                "age_ma": "0.0955",
+                "laboratory_id": "S93/1059",
+                "d18o": "0.58",
+                "d13c": "0.19"
+              }
+            }
+          },
+          "site846_sample": [
+            {
+              "dataset_id": "SR.C39.TABLE2.CORRECTED",
+              "ordinal": 338,
+              "origin": "edition",
+              "version_role": "publisher_corrected_distribution_2000",
+              "evidence": [
+                {
+                  "doc_id": "SR39",
+                  "pdf_page": 3,
+                  "printed_folio": "799",
+                  "folio_status": "prior_edition_folio",
+                  "source_url": "https://www-odp.tamu.edu/publications/138_SR/VOLUME/CHAPTERS/sr138_39.pdf#page=3",
+                  "sha256": "18e62011cec4125cbda4aa8720b62e7658b64e910a9c917587d8e196d1e98d89",
+                  "scope": "table_anchor",
+                  "bbox_pt": null
+                },
+                {
+                  "local_path": "sr/primary/official/39_02.txt",
+                  "url": "https://www-odp.tamu.edu/publications/138_SR/39_02.txt",
+                  "sha256": "666e1f848bc6233c7dd888173f61586f6a615136df748b4e2a4aadbac12e56ce",
+                  "scope": "indexed_source_witness",
+                  "first_line": 353,
+                  "last_line": 353
+                }
+              ],
+              "record_identifiers": {
+                "sample": "846B-1H-1,0-150",
+                "laboratory_id": "S93/ 791"
+              },
+              "field": "d18o",
+              "value": "0.77",
+              "source_literal": "0.77",
+              "unit": "‰",
+              "unit_status": "named_in_field_or_published_context",
+              "status": "reported_in_selected_version"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "separate digital age-model product; edition chapter is contextual",
+      "fields": [
+        {
+          "dataset_id": "SHIP.SITE_846.MCD_AGE.846",
+          "ordinal": 19,
+          "origin": "media",
+          "version_role": "age_model",
+          "evidence": [
+            {
+              "doc_id": "IR11",
+              "pdf_page": null,
+              "printed_folio": null,
+              "folio_status": null,
+              "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/ir138_11.pdf",
+              "sha256": "9029db07c07283a3d30eb8ddb9ed4c075771f31cc48927876a5d6ee9f4cbc268",
+              "scope": "chapter_context_only",
+              "bbox_pt": null
+            },
+            {
+              "scope": "issued_digital_source",
+              "url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/DATA/SITE_846/MCD_AGE.846",
+              "sha256": "9394a1930a66237d1f400a3cac850c2d070d1836d433d2f6f92c7049624efadb",
+              "member_path": "SITE_846/MCD_AGE.846",
+              "source_line": "19",
+              "source_ordinal": null
+            }
+          ],
+          "record_identifiers": {},
+          "field": "mcd",
+          "value": "342.700",
+          "source_literal": "342.700",
+          "unit": "m composite depth",
+          "unit_status": "named_in_field_or_published_context",
+          "status": "reported_in_selected_version"
+        },
+        {
+          "dataset_id": "SHIP.SITE_846.MCD_AGE.846",
+          "ordinal": 19,
+          "origin": "media",
+          "version_role": "age_model",
+          "evidence": [
+            {
+              "doc_id": "IR11",
+              "pdf_page": null,
+              "printed_folio": null,
+              "folio_status": null,
+              "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/ir138_11.pdf",
+              "sha256": "9029db07c07283a3d30eb8ddb9ed4c075771f31cc48927876a5d6ee9f4cbc268",
+              "scope": "chapter_context_only",
+              "bbox_pt": null
+            },
+            {
+              "scope": "issued_digital_source",
+              "url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/DATA/SITE_846/MCD_AGE.846",
+              "sha256": "9394a1930a66237d1f400a3cac850c2d070d1836d433d2f6f92c7049624efadb",
+              "member_path": "SITE_846/MCD_AGE.846",
+              "source_line": "19",
+              "source_ordinal": null
+            }
+          ],
+          "record_identifiers": {},
+          "field": "age_Ma",
+          "value": "10.000",
+          "source_literal": "10.000",
+          "unit": "Ma",
+          "unit_status": "named_in_field_or_published_context",
+          "status": "reported_in_selected_version"
+        }
+      ],
+      "compared_original_zip": true
+    },
+    {
+      "case": "VCD board, disputed printed caption and native color witness",
+      "link": {
+        "doc_id": "IRCore846",
+        "pdf_page": "30",
+        "form_id": "846B30X",
+        "printed_photo_id": "346B30X",
+        "matched_photo_id": "846B30X",
+        "placement": "primary",
+        "thumbnail": "sources/photos/thumbnails/846B30X.jpg",
+        "match_basis": "visually_read_label_conflicts_with_form",
+        "registration": "photographic_feature_match",
+        "label_conflict": "1",
+        "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CORES/IMAGES/846B30X.PDF",
+        "photo_pdf_sha256": "0bed312ef7d50333bc21a0c9d9adeeca9d1afdf3ed9e2c3fbcb2bd9c55fe84bb",
+        "native_jpeg_sha256": "33198f6bbb890afc0bc95ac0f46d4176e69242aafff94cd11bef3971509e5409",
+        "ratio_test_matches": "266",
+        "affine_inliers": "83",
+        "source_hull_area_fraction": "0.5445",
+        "median_inlier_error_px": "0.0",
+        "affine_source_to_print_clip": "[[-0.0,-0.0,305.87457],[0.0,-0.0,183.33833]]",
+        "search_clip_pt": "[319.20000000000005, 0.0, 798.0, 586.0]",
+        "print_scale": "1.05",
+        "registration_src_width": "450",
+        "registration_src_height": "675",
+        "site": "846",
+        "vcd_evidence": {
+          "doc_id": "IRCore846",
+          "pdf_page": 30,
+          "printed_folio": "534",
+          "folio_status": "visually_read_rotated_printed_folio",
+          "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/cor_0846.pdf#page=30",
+          "sha256": "1b19ebd202a0d2e857e3d08df8ee05196328404cb735372aa63978502bd35c5a",
+          "scope": "VCD_printed_sheet",
+          "bbox_pt": [
+            319.20000000000005,
+            0.0,
+            798.0,
+            586.0
+          ]
+        }
+      },
+      "color_board": {
+        "core_id": "846B30X",
+        "site": "846",
+        "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CORES/IMAGES/846B30X.PDF",
+        "pdf_sha256": "0bed312ef7d50333bc21a0c9d9adeeca9d1afdf3ed9e2c3fbcb2bd9c55fe84bb",
+        "pdf_bytes": "629652",
+        "pdf_page": "1",
+        "jpeg_xref": "6",
+        "jpeg_sha256": "33198f6bbb890afc0bc95ac0f46d4176e69242aafff94cd11bef3971509e5409",
+        "native_width": "1798",
+        "native_height": "2700",
+        "native_jpeg_bytes": "621149",
+        "thumbnail": "sources/photos/thumbnails/846B30X.jpg",
+        "thumbnail_width": "213",
+        "thumbnail_height": "320",
+        "thumbnail_sha256": "1571b26f7b7674c15b28c02f4cf0ad5308c13b8b5cce2142262e03564a7537a0",
+        "thumbnail_color": "publisher native RGB optical image; Lanczos downsampling; JPEG",
+        "roi_layout": "edge_supported"
+      }
+    }
+  ]
+}

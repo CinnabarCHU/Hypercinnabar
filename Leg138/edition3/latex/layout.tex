@@ -1,0 +1,35 @@
+% Editable page primitives. All coordinates use PDF big points from the upper
+% left of the page. Text is anchored to the baseline, figures to their lower left.
+\newdimen\offX \newdimen\offY
+\voffset=-1in
+\newbox\leafbox \newbox\layoutitem
+\newcommand\selectface[2]{%
+  \ifcsname family#1at#2\endcsname\else
+    \expandafter\global\expandafter\font\csname family#1at#2\endcsname="[fonts/\csname fontfile#1\endcsname]" at #2bp\relax
+  \fi\csname family#1at#2\endcsname}
+\def\fontfileR{NotoSerif-Regular.ttf}\def\fontfileI{NotoSerif-Italic.ttf}
+\def\fontfileB{NotoSerif-Bold.ttf}\def\fontfileBI{NotoSerif-BoldItalic.ttf}
+\def\fontfileS{NotoSans-Regular.ttf}\def\fontfileSI{NotoSans-Italic.ttf}
+\def\fontfileSB{NotoSans-Bold.ttf}\def\fontfileSBI{NotoSans-BoldItalic.ttf}
+\def\fontfileD{DejaVuSans.ttf}\def\fontfileM{NotoSansMath-Regular.ttf}
+\def\fontfileY{NotoSansSymbols2-Regular.ttf}
+\long\def\PlaceAt#1#2#3{%
+  \setbox\layoutitem=\hbox{#3}\ht\layoutitem=0pt\dp\layoutitem=0pt
+  \vbox to0pt{\kern\dimexpr #2bp+\offY\relax
+    \hbox to0pt{\kern\dimexpr #1bp+\offX\relax\box\layoutitem\hss}\vss}}
+\newcommand\ifscaled[2]{\ifdim#1pt=1pt #2\else\scalebox{#1}[1]{#2}\fi}
+\newcommand\PlaceText[7]{\PlaceAt{#1}{#2}{%
+  \ifdim#3pt=0pt \ifscaled{#4}{\selectface{#5}{#6}#7}%
+  \else\rotatebox{#3}{\ifscaled{#4}{\selectface{#5}{#6}#7}}\fi}}
+\newcommand\RuleAt[4]{\PlaceAt{#1}{#2}{\rule[-#4bp]{#3bp}{#4bp}}}
+\newcommand\Art[5]{\PlaceAt{#1}{#2}{\includegraphics[width=#3bp,height=#4bp]{#5}}}
+\newcommand\CroppedArt[6]{\PlaceAt{#1}{#2}{\includegraphics[trim=0bp #6bp 0bp 0bp,clip,width=#3bp,height=#4bp]{#5}}}
+\newcommand\BeginLeaf[2]{\setbox\leafbox=\vbox to0pt\bgroup
+  \offinterlineskip\offX=0pt\offY=0pt\special{papersize=#1bp,#2bp}}
+\newcommand\EndLeaf{\vss\egroup\shipout\hbox{\kern-1in\vbox{\kern-1in\box\leafbox}}}
+% Destination, external and internal annotations, and PDF outline. Arguments
+% for titles and URIs are hexadecimal PDF strings; chapter TeX remains UTF-8.
+\newcommand\LeafDestination[1]{\special{pdf:dest (#1) [@thispage /Fit]}}
+\newcommand\ExternalLink[5]{\PlaceAt{#1}{#2}{\special{pdf:ann width #3bp height #4bp depth 2bp << /Subtype/Link/Border[0 0 0]/A<</S/URI/URI<#5>>> >>}}}
+\newcommand\InternalLink[5]{\PlaceAt{#1}{#2}{\special{pdf:ann width #3bp height #4bp depth 2bp << /Subtype/Link/Border[0 0 0]/Dest(#5) >>}}}
+\newcommand\Outline[3]{\special{pdf:out [-] #1 << /Title<#2>/Dest(#3) >>}}

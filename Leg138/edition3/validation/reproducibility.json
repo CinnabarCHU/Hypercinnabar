@@ -1,0 +1,9 @@
+{
+  "pdf_sha256": "5ffa9809517c5b8bdfb5f964c47bc34fdc89f55ddeb6fa8c4697a1213fed054e",
+  "source_zip_sha256": "e0098c9998a291d94aa530d8eb52d0e538272b7d326fc80d43bbdabc136bc23f",
+  "pdf_bytes": 242754763,
+  "source_zip_bytes": 251721046,
+  "clean_build_bytes_identical": true,
+  "verified_printed_folio_in_physical_pdf_footer": 2432,
+  "other_source_leaves_identified_by_publisher_PDF_index": 110
+}

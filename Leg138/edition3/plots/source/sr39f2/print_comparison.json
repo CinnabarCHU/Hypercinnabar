@@ -1,0 +1,8 @@
+{
+  "method": "Distance in source PDF points to any grayscale ink <=135 at 216dpi; proximity can also come from overlapping tracks or their joins.",
+  "visible_rows": 1773,
+  "within_1pt": 1729,
+  "within_2pt": 1753,
+  "median_distance_pt": 0.0,
+  "control_shift_down_12pt_within_2pt": 1452
+}

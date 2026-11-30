@@ -1,0 +1,44 @@
+{
+  "verified_publisher_pdf_files": 100,
+  "publisher_pdf_sources_by_series": {
+    "SP": {
+      "files": 1,
+      "pages": 55,
+      "bytes": 8102837
+    },
+    "PR": {
+      "files": 1,
+      "pages": 110,
+      "bytes": 20530624
+    },
+    "IR": {
+      "files": 47,
+      "pages": 1442,
+      "bytes": 289162132
+    },
+    "SR": {
+      "files": 51,
+      "pages": 935,
+      "bytes": 210967113
+    }
+  },
+  "publisher_pages": 2542,
+  "publisher_bytes": 528762706,
+  "hashed_pdf_matches_to_backup": 100,
+  "earlier_core_edition_documents": 76,
+  "oversized_figures_indexed": 14,
+  "primary_edition_oversized_files": 3,
+  "optical_companions": 593,
+  "optical_companion_unique_ids": 593,
+  "printed_vcd_pages": 592,
+  "vcd_color_photo_links": 593,
+  "optical_registration": {
+    "photographic_feature_match": 577,
+    "label_association_only": 16
+  },
+  "conflicting_labels": 2,
+  "archived_file_sha256_checks": 5425,
+  "live_color_directory_pdf_count": 593,
+  "live_color_pdf_sample_direct_sha_matches": 11,
+  "archive_scope": "Checksummed publisher PDF snapshots, optical companion files, issued CD files and earlier curation witnesses. A hash match establishes distribution identity; a differently scanned full-volume witness has no entry in this edition."
+}

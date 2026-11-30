@@ -1,0 +1,14 @@
+{
+  "source_documents": 100,
+  "source_pages_with_matching_unique_link_and_outline": 2542,
+  "all_mapped_edition_pages_with_working_source_link": 3402,
+  "edition_pages": 3464,
+  "outline_entries": 2659,
+  "geometry_checked_placements": 3265,
+  "leaf_roles": {
+    "source_geometry_and_typeset_text": 2516,
+    "materialized_print_matrix": 26
+  },
+  "title": "Ocean Drilling Program Leg 138 - Eastern Equatorial Pacific",
+  "producer": "xdvipdfmx (20240305)"
+}

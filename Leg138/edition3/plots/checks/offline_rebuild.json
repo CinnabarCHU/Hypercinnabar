@@ -1,0 +1,44 @@
+{
+  "method": "Rendered assets and data in an independent offline working directory. The final SR39 Figure 2 polyline correction was regenerated in a second empty directory using only its deposit of draw.py and the two source tables. Compared current package SHA-256 against independent results for every vector PDF, the figure registry, and the long-form point export.",
+  "runtime": {
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "matplotlib": "3.10.8",
+    "reportlab": "4.4.9",
+    "pymupdf": "1.26.6",
+    "pillow": "13.0.0",
+    "scipy": "1.17.0"
+  },
+  "results": {
+    "pdf_assets": {
+      "count": 138,
+      "sha256_matches": 138
+    },
+    "catalogue": {
+      "count": 1,
+      "sha256_matches": 1
+    },
+    "point_rows": {
+      "count": 1,
+      "sha256_matches": 1
+    }
+  },
+  "sr39_figure2_final": {
+    "change": "Break paths at off-frame observations and equal-age laboratory replicates. Keep original values and individual markers.",
+    "input_sha256": {
+      "draw.py": "1ea6ca037ff133af5cde5dba31cf287e36a6a5fb03705ca5d0e6faa7130f8bb3",
+      "table2-corrected.tsv.gz": "b9fa45fb1330e327dd18805374cc89a6353cf61dbe173f3b134bd4f91fdb1675",
+      "table2-cd.tsv.gz": "acbd6b80ead21dd00806eb91f4493a8ead9e43da30fb1e4e6257f53e57b4d0f0"
+    },
+    "verified_pdf_sha256": {
+      "SR39_Figure2.pdf": "2f02245fdc9a145f144d967415d878052257e61301d022305339093d04ae0916",
+      "SR39_Figure2_cd.pdf": "027c349d91a86567cd77a150161d4b32f8829e016caeb483d8b7fa6e3e465520",
+      "SR39_Figure2_colour.pdf": "a58347e356ec109289432d78c958ea11db751f2589a72035da258dd5ae8654ca"
+    },
+    "ancillary_outputs_matched": [
+      "source/sr39f2/figure2-points.csv.gz",
+      "source/sr39f2/selection.json",
+      "additions/sr39f2.csv"
+    ]
+  }
+}

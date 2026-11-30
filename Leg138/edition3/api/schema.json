@@ -1,0 +1,113 @@
+{
+  "edition": "ODP Leg 138 modern source edition",
+  "interface": "1.0",
+  "routes": {
+    "schema": "Parameters, views, pagination, provenance and edition conventions",
+    "documents": "Original publications, roles, page counts, SHA-256 and URLs",
+    "pages": "Physical leaves and edition-specific folios",
+    "lines": "Published text-layer lines with geometric coordinates",
+    "readings": "Scoped editorial readings with original line evidence and witness hash",
+    "page-text": "Full source page as ordered electronic text lines, plus its separately scoped reviewed blocks",
+    "search": "FTS phrase search across source lines and edited readings",
+    "collections": "Frozen scientific datasets and independently issued electronic distributions",
+    "rows": "Full data rows, version and source pointers",
+    "value": "One scientific field of a row, in its original distribution or edition",
+    "objects": "Located figures, plates, tables and other source objects",
+    "graphics": "Scientific plots, source tracings and retained image regions",
+    "points": "Values placed in scientific diagrams and their series provenance",
+    "media": "Disc/digital datasets and payloads with distribution roles; view=members lists individual source witnesses",
+    "smear": "Current or earlier complete smear-slide grid",
+    "photos": "Photographic source manifest or scan-region metadata",
+    "edition": "Named endpoints of the pinned scientific edition",
+    "record-search": "Search scientific values or labels in one registered dataset",
+    "collations": "Scientific-edition view: collations",
+    "evidence": "Scientific-edition view: evidence",
+    "fields": "Scientific-edition view: fields",
+    "figure-reproductions": "Scientific-edition view: figure-reproductions",
+    "geography": "Scientific-edition view: geography",
+    "ir-tables": "Scientific-edition view: ir-tables",
+    "item-rows": "Scientific-edition view: item-rows",
+    "items": "Scientific-edition view: items",
+    "plans": "Scientific-edition view: plans",
+    "print-cells": "Scientific-edition view: print-cells",
+    "roi": "Scientific-edition view: roi",
+    "rotation-stages": "Scientific-edition view: rotation-stages",
+    "sites": "Scientific-edition view: sites",
+    "sources": "Scientific-edition view: sources",
+    "sr-apparatus": "Scientific-edition view: sr-apparatus",
+    "sr-objects": "Scientific-edition view: sr-objects",
+    "sr-table-cells": "Scientific-edition view: sr-table-cells",
+    "sr-table-rows": "Scientific-edition view: sr-table-rows",
+    "sr-table-segments": "Scientific-edition view: sr-table-segments",
+    "sr-tables": "Scientific-edition view: sr-tables"
+  },
+  "parameters": {
+    "documents": "doc series q role",
+    "pages": "doc page folio series",
+    "lines": "doc page q ordinal",
+    "readings": "doc page q ordinal",
+    "page-text": "doc series page folio q",
+    "search": "q doc series domain",
+    "collections": "series q kind dataset site origin",
+    "rows": "dataset site sample ordinal field q origin",
+    "record-search": "dataset site sample ordinal field q origin",
+    "value": "dataset site sample ordinal field q origin",
+    "objects": "doc page kind number q",
+    "graphics": "doc page kind number q",
+    "points": "doc page number figure panel series q",
+    "media": "dataset doc page series family kind site q view",
+    "smear": "doc page site sample field status edition row_id cell_id view",
+    "photos": "core_id site doc page q role view",
+    "edition": "name",
+    "schema": ""
+  },
+  "examples": [
+    [
+      "search",
+      "q=organic carbon",
+      "doc=IR11"
+    ],
+    [
+      "readings",
+      "doc=IR11",
+      "page=1"
+    ],
+    [
+      "value",
+      "dataset=IR.carbonate_repeat_runs",
+      "ordinal=1",
+      "field=carbonate_pct"
+    ],
+    [
+      "rows",
+      "dataset=SR.C39.TABLE2.CD",
+      "ordinal=1"
+    ],
+    [
+      "rows",
+      "dataset=SR.C39.TABLE2.CORRECTED",
+      "ordinal=1"
+    ],
+    [
+      "media",
+      "family=age_mcd",
+      "site=846"
+    ],
+    [
+      "smear",
+      "site=846",
+      "field=sample_label"
+    ],
+    [
+      "geography",
+      "site=846",
+      "age=5"
+    ]
+  ],
+  "coordinate_system": "PDF points in unrotated source page, upper-left origin; pdf_page and ordinals are one-based",
+  "query_policy": "Reads frozen text and data with the standard library. Unidentified units are null. Whole table source pointers are labelled table_anchor; they do not locate a measurement on that page.",
+  "identity": "Stable record location in this release is dataset_id, origin, ordinal. Sample labels can be repeated across tests or published versions.",
+  "versions": "Use origin=edition or media when names are shared. Original Ch 39 CD and corrected table are independently materialized. No arithmetic applies corrections on read.",
+  "empty_matches": "No matching record or registered field is not evidence of absence. Inspect dataset schema and source.",
+  "legacy_endpoint_parameters": "Kept names and filters in data/edition/README.md; wrapper name= selects one for edition."
+}

@@ -1,0 +1,10 @@
+% Ocean Drilling Program Leg 138 edition. Compile from this directory with
+% XeLaTeX; see README.md and build.py for an offline deterministic build.
+\documentclass{article}
+\usepackage{graphicx,xcolor}
+\pagestyle{empty}
+\input{layout}
+\begin{document}
+\special{pdf:docinfo << /Title(Ocean Drilling Program, Leg 138: Eastern Equatorial Pacific) /Subject(Source-linked research edition) /Creator(XeLaTeX) >>}
+\input{generated/book}
+\end{document}

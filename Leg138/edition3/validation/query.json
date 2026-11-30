@@ -1,0 +1,182 @@
+{
+  "passed": true,
+  "scope": "Isolated CPython -I -S; staged metadata, electronic tables and query indexes only. Original PDFs/photographs, rendered publication and OCR executables excluded. Hash and reading checks cover the listed use cases.",
+  "counts": {
+    "documents": 100,
+    "pages": 2542,
+    "lines": 493600,
+    "readings": 1513,
+    "legacy_datasets": 844,
+    "published_media_streams": 4711,
+    "published_media_rows": 1798001
+  },
+  "checks": [
+    {
+      "check": "SP search text with original geometry and hash",
+      "result": true
+    },
+    {
+      "check": "PR search text with original geometry and hash",
+      "result": true
+    },
+    {
+      "check": "IR search text with original geometry and hash",
+      "result": true
+    },
+    {
+      "check": "SR search text with original geometry and hash",
+      "result": true
+    },
+    {
+      "check": "Page export preserves source line breaks and a separate curated reading",
+      "result": true
+    },
+    {
+      "check": "Site 846 visually collated title/imprint links to folio 265",
+      "result": [
+        "265",
+        true
+      ]
+    },
+    {
+      "check": "Each printed repeat is independently queryable",
+      "result": [
+        [
+          "IR09.T15:r001:run1",
+          "2.33",
+          "%",
+          "162"
+        ],
+        [
+          "IR09.T15:r001:run2",
+          "1.92",
+          "%",
+          "162"
+        ]
+      ]
+    },
+    {
+      "check": "Stable isotope versions are separately materialized",
+      "result": [
+        [
+          197,
+          "0.58",
+          "‰",
+          "S93/1059"
+        ],
+        [
+          2472,
+          "0.58",
+          "‰",
+          "S93/1059"
+        ]
+      ]
+    },
+    {
+      "check": "Digital witnesses have different source hashes",
+      "result": true
+    },
+    {
+      "check": "Organic-carbon source literal and footnote",
+      "result": [
+        "0.17",
+        "a0.17",
+        "noncarbonate_residue_determination"
+      ]
+    },
+    {
+      "check": "Published negative value is retained",
+      "result": "-0.03"
+    },
+    {
+      "check": "Site 846 discrete electronic source",
+      "result": [
+        "1.58",
+        "%",
+        "4"
+      ]
+    },
+    {
+      "check": "Sample selection using discrete published core and interval fields",
+      "result": [
+        1,
+        "1.58",
+        "138-846B-1H-1,104-106"
+      ]
+    },
+    {
+      "check": "Distributed depth–age product",
+      "result": [
+        "0.466",
+        "Ma"
+      ]
+    },
+    {
+      "check": "Original 5 Ma paleoposition uses longitude then latitude",
+      "result": [
+        -94.42,
+        -2.98
+      ]
+    },
+    {
+      "check": "Materialized smear reading and prior unresolved literal",
+      "result": [
+        "J -",
+        "-",
+        "666",
+        true
+      ]
+    },
+    {
+      "check": "Conflict between printed photo label and verified board remains visible",
+      "result": [
+        "346B30X",
+        "846B30X",
+        "1"
+      ]
+    },
+    {
+      "check": "The rotated folio on Site 846 core form 41 is 545",
+      "result": "545"
+    },
+    {
+      "check": "Source optical regions and board hash",
+      "result": true
+    },
+    {
+      "check": "IR09 figure 28 has numeric and source-ink renditions",
+      "result": true
+    },
+    {
+      "check": "Figure 6 of SR18 is on source page 9",
+      "result": "9"
+    },
+    {
+      "check": "Figure query returns recoverable source numerical row",
+      "result": true
+    },
+    {
+      "check": "SR39 plot source links to the corrected numerical witness",
+      "result": "SR.C39.TABLE2.CORRECTED"
+    },
+    {
+      "check": "PANGAEA research supplement identified and readable",
+      "result": true
+    },
+    {
+      "check": "NOAA research supplement identified and readable",
+      "result": true
+    },
+    {
+      "check": "Bulk export respects sample and preserves replicate values",
+      "result": [
+        "2.33",
+        "1.92"
+      ]
+    },
+    {
+      "check": "No OCR, prebuilt primary scan, network, or child process used",
+      "result": []
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "scope": "Probes declared nonempty collections and verifies provenance is exposed on the first historical row. Checks a first row and registered header for every nonempty electronic TSV. These checks do not independently adjudicate the other values.",
+  "edition_collections": 844,
+  "edition_storage": {
+    "csv": 305,
+    "ir_print_rows": 63,
+    "native_ir": 179,
+    "sr_print_slots": 230,
+    "sr_rows": 67
+  },
+  "media_streams": 4711,
+  "failures": []
+}

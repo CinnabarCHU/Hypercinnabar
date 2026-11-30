@@ -1,0 +1,96 @@
+{
+  "source_lines": [
+    22,
+    23
+  ],
+  "source_sha256": "666e1f848bc6233c7dd888173f61586f6a615136df748b4e2a4aadbac12e56ce",
+  "source_literal_rows": [
+    [
+      "844B-4H-3,0-150",
+      "27.25",
+      "-8.5",
+      "18.70",
+      "1.8729",
+      "S93/1076",
+      "0.20",
+      "-1.15"
+    ],
+    [
+      "844B-4H-3,0-150",
+      "27.25",
+      "-8.5",
+      "18.70",
+      "1.8729",
+      "S93/1111",
+      "0.87",
+      "0.70"
+    ]
+  ],
+  "publisher_chapter_sha256": "18e62011cec4125cbda4aa8720b62e7658b64e910a9c917587d8e196d1e98d89",
+  "source_pdf_leaf": 4,
+  "printed_folio": 800,
+  "age_window_Ma": [
+    1.8279,
+    1.9179
+  ],
+  "isotope_window_per_mille": [
+    -0.9,
+    -0.4
+  ],
+  "publisher": {
+    "clip_pdf_pt": [
+      135.61161125,
+      350.53,
+      138.07648625,
+      394.255
+    ],
+    "width": 16,
+    "height": 263,
+    "gray_minimum": 255,
+    "ink_pixels_below_180": 0,
+    "roi_pixel_sha256": "23ad363dd97d286fbd4a319490fdbab5fa6534caf3fcef54ecf4411eea36949d"
+  },
+  "previous_asset": {
+    "sha256": "373c33418e83ca16d4e263609714727ada4485176d6ce8d12062b8884836ca92",
+    "clip_pdf_pt": [
+      87.61161804199219,
+      304.5299987792969,
+      90.07649230957031,
+      348.2550048828125
+    ],
+    "width": 16,
+    "height": 263,
+    "gray_minimum": 25,
+    "ink_pixels_below_180": 512,
+    "roi_pixel_sha256": "6023ab61b4821f8771c661eb4b5bfa8edef436c2052695c20942cac8278e3a56"
+  },
+  "new_asset": {
+    "sha256": "2f02245fdc9a145f144d967415d878052257e61301d022305339093d04ae0916",
+    "clip_pdf_pt": [
+      87.61161804199219,
+      304.5299987792969,
+      90.07649230957031,
+      348.2550048828125
+    ],
+    "width": 16,
+    "height": 263,
+    "gray_minimum": 255,
+    "ink_pixels_below_180": 0,
+    "roi_pixel_sha256": "23ad363dd97d286fbd4a319490fdbab5fa6534caf3fcef54ecf4411eea36949d"
+  },
+  "printed_modern": {
+    "sha256": "5ffa9809517c5b8bdfb5f964c47bc34fdc89f55ddeb6fa8c4697a1213fed054e",
+    "modern_page": 3248,
+    "clip_pdf_pt": [
+      157.856201171875,
+      362.97991943359375,
+      160.06407165527344,
+      402.14617919921875
+    ],
+    "width": 14,
+    "height": 236,
+    "gray_minimum": 255,
+    "ink_pixels_below_180": 0,
+    "roi_pixel_sha256": "39dc1b348d44596335d2cdbdaedc1dffdf7de55652ff5bf44256533ace83f38c"
+  }
+}

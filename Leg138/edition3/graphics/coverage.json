@@ -1,0 +1,47 @@
+{
+  "registered_occurrences": 3155,
+  "kinds": {
+    "appendix": 28,
+    "chart": 1,
+    "core_form": 592,
+    "core_photo": 592,
+    "figure": 1289,
+    "map": 12,
+    "plate": 36,
+    "seismic image": 12,
+    "table": 593
+  },
+  "numbered_figures": 1206,
+  "numbered_figure_occurrences": 1289,
+  "numbered_figure_methods": {
+    "continuous_tone_thumbnail": 58,
+    "dense_print_thumbnail": 63,
+    "print_thumbnail_fidelity_fallback": 55,
+    "printed_gray_vectors": 1074,
+    "printed_ink_vectors": 39
+  },
+  "numbered_figure_geometry": {
+    "automatic_column": 386,
+    "automatic_fullwidth": 291,
+    "machine_candidate": 424,
+    "visual_confirmed": 112,
+    "visual_confirmed_new": 76
+  },
+  "all_methods": {
+    "continuous_tone_thumbnail": 698,
+    "dense_print_thumbnail": 63,
+    "print_thumbnail_fidelity_fallback": 56,
+    "printed_gray_vectors": 1678,
+    "printed_ink_vectors": 39,
+    "source_anchor": 251,
+    "table_layout_region": 370
+  },
+  "raster_free_path_assets": 1717,
+  "total_graphic_files": 2534,
+  "total_graphic_bytes": 214137677,
+  "ink_recall_1px_min": 0.93585,
+  "ink_precision_1px_min": 0.9454,
+  "gray_mae_96_max": 14.27,
+  "layout_review_flags": 0,
+  "figure_occurrences_with_numeric_source_data": "See ../plots/manifest.csv; numerical and print-appearance products have independent provenance."
+}

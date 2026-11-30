@@ -1,0 +1,132 @@
+{
+  "edition_pdf_sha256": "5ffa9809517c5b8bdfb5f964c47bc34fdc89f55ddeb6fa8c4697a1213fed054e",
+  "edition_pages": 3464,
+  "pairs": [
+    {
+      "source_doc_id": "IR11",
+      "source_pdf_leaf": 33,
+      "printed_folio": "297",
+      "source_sha256": "9029db07c07283a3d30eb8ddb9ed4c075771f31cc48927876a5d6ee9f4cbc268",
+      "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/ir138_11.pdf#page=33",
+      "modern_page": 798,
+      "source_box": [
+        24.0,
+        56.0,
+        266.0,
+        393.0
+      ],
+      "modern_box": [
+        63.26,
+        103.42,
+        280.02,
+        396.77
+      ],
+      "method": "data_redraw",
+      "intersecting_vector_paths": 50,
+      "intersecting_raster_images": 0,
+      "data_scope": "All ten rate intervals agree within the scan tolerance. The electronic and printed Table 8 give 44.13 for the 2.41–3.56 Ma interval."
+    },
+    {
+      "source_doc_id": "SR39",
+      "source_pdf_leaf": 4,
+      "printed_folio": "800",
+      "source_sha256": "18e62011cec4125cbda4aa8720b62e7658b64e910a9c917587d8e196d1e98d89",
+      "source_url": "https://www-odp.tamu.edu/publications/138_SR/VOLUME/CHAPTERS/sr138_39.pdf#page=4",
+      "modern_page": 3248,
+      "source_box": [
+        48,
+        46,
+        556,
+        478
+      ],
+      "modern_box": [
+        79.38,
+        90.2,
+        534.41,
+        477.16
+      ],
+      "method": "data_redraw",
+      "intersecting_vector_paths": 1825,
+      "intersecting_raster_images": 0,
+      "data_scope": "Corrected Table 2, ten printed legend sites. Caption only excludes Hole 848D. Fourteen 848C rows lack a printed key and are shown only in the colour companion. Dotted joins and marker geometry are approximations."
+    },
+    {
+      "source_doc_id": "IRCore846",
+      "source_pdf_leaf": 41,
+      "printed_folio": "545",
+      "source_sha256": "1b19ebd202a0d2e857e3d08df8ee05196328404cb735372aa63978502bd35c5a",
+      "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/cor_0846.pdf#page=41",
+      "modern_page": 1817,
+      "source_box": [
+        459.0,
+        14.0,
+        616.0,
+        527.0
+      ],
+      "modern_box": [
+        451.41,
+        63.22,
+        595.19,
+        530.24
+      ],
+      "method": "continuous_tone_thumbnail",
+      "intersecting_vector_paths": 0,
+      "intersecting_raster_images": 1,
+      "data_scope": null
+    },
+    {
+      "source_doc_id": "IRSmear846",
+      "source_pdf_leaf": 1,
+      "printed_folio": "669",
+      "source_sha256": "063b60ace20ee1e7bb5a65c9a1530ef6170490bb1c6bca30dc04b6e2be072c21",
+      "source_url": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CHAPTERS/smear_0846.pdf#page=1",
+      "modern_page": 1874,
+      "source_box": [
+        0.0,
+        0.0,
+        592.0,
+        798.0
+      ],
+      "modern_box": [
+        0.0,
+        0.0,
+        694.0,
+        883.0
+      ],
+      "method": "materialized_print_matrix",
+      "intersecting_vector_paths": 84,
+      "intersecting_raster_images": 0,
+      "data_scope": null
+    }
+  ],
+  "separate_colour_gallery": [
+    {
+      "core_id": "846B42X",
+      "page": 1869,
+      "modern_box": [
+        64.8953125,
+        295,
+        114.1046875,
+        476.0
+      ],
+      "publisher_pdf": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CORES/IMAGES/846B42X.PDF",
+      "source_photo_sha256": "1425572e5c87ce3c8f6a6fb9407cdecc6c2c6883aba2620f157ad37f0f9d333c",
+      "thumbnail_sha256": "ff0c0a4fb9d98c5c1abe6fab4d2a54be8f8882a413da6d8555eb47e1f99fbab8",
+      "contains_chromatic_pixels": true
+    },
+    {
+      "core_id": "846B43X",
+      "page": 1869,
+      "modern_box": [
+        212.1171875,
+        295,
+        248.8828125,
+        476.0
+      ],
+      "publisher_pdf": "https://www-odp.tamu.edu/publications/138_IR/VOLUME/CORES/IMAGES/846B43X.PDF",
+      "source_photo_sha256": "f21f381c802cfbe0cf87c883aaecc8fee7650c0d1b38bfd00e0cce49425585f9",
+      "thumbnail_sha256": "8d1a341697240a69682512fa7c422869e6ca57c48d598f2a9173bfff36106db5",
+      "contains_chromatic_pixels": true
+    }
+  ]
+}

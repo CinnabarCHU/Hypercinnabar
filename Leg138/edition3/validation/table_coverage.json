@@ -1,0 +1,19 @@
+{
+  "distinct_ids_in_union": 496,
+  "prior_catalog_table_ids": 496,
+  "ids_with_print_occurrence": 492,
+  "print_occurrences": 593,
+  "ir_with_named_fields_or_prior_review": 259,
+  "sr_with_positional_readings": 230,
+  "sr_review_states": {
+    "pending_visual_review": 199,
+    "sample_geometry_checked": 13,
+    "matrix_region_checked_column_headings_need_review": 14,
+    "pending_visual_review|matrix_region_checked_column_headings_need_review": 1,
+    "pending_visual_review|sample_geometry_checked": 2,
+    "formula_layout_checked_semantics_pending": 1
+  },
+  "distinct_table_ids_with_official_electronic_distribution": 216,
+  "table_ids_with_typeset_reading": 192,
+  "typeset_representations_including_appendices": 201
+}
