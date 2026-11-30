@@ -48,6 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 1
           name: modulation-${{ matrix.task }}
           path: results/
           if-no-files-found: warn

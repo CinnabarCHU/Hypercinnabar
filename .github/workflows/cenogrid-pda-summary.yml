@@ -38,5 +38,6 @@ jobs:
           command: addpath('checks'); pda_final_checks
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: historical-band-modulation
           path: historical-modulation.csv
