@@ -1,5 +1,6 @@
 """Build a portable Apple Silicon bundle on a macOS runner; no user installation."""
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -47,12 +48,17 @@ def build(kit, destination, staging):
         raise FileExistsError(destination)
     staging.mkdir(parents=True, exist_ok=True)
     destination.mkdir(parents=True)
+    provenance = json.loads((kit / 'LOCAL_TEST_MANIFEST.json').read_text())
+    checkout = subprocess.check_output(['git', '-C', HERE, 'rev-parse', 'HEAD'], text=True).strip()
+    if provenance['source_commit'] != checkout or provenance['acycle_version'] != '3.1.1' or provenance['version'] != '0.7.2':
+        raise ValueError('Kit and portable build must use the same 3.1.1 integration commit')
     work = destination / 'Workspace'
     shutil.copytree(kit, work, ignore=shutil.ignore_patterns('.test-env', 'generated', '__pycache__'))
     shutil.copy2(HERE / 'portable_bootstrap.m', work / 'portable_bootstrap.m')
     shutil.copy2(HERE / 'README.zh-CN.md', destination / 'README.zh-CN.md')
-    (destination / 'portable.json').write_text(json.dumps({'version':'0.7.1', 'arch':'arm64',
-        'minimum_macos':'13.5', 'harness':'0.2.2-rc.5', 'acycle':'0.7.0',
+    (destination / 'portable.json').write_text(json.dumps({'version':'0.7.2', 'arch':'arm64',
+        'minimum_macos':'13.5', 'harness':'0.2.2-rc.5', 'acycle':'3.1.1', 'plugin':provenance['version'],
+        'source_commit':checkout, 'revisions':provenance['revisions'],
         'electron':ELECTRON, 'python':PYTHON, 'node':NODE,
         'matlab':'external, R2024a target', 'bundled_api_key':False}, indent=2)+'\n')
     app_source = staging / 'app'
@@ -61,7 +67,7 @@ def build(kit, destination, staging):
         '--platform=darwin','--arch=arm64',f'--electron-version={ELECTRON}',
         f'--out={staging / "electron"}', '--overwrite', '--no-prune',
         '--app-bundle-id=org.hypercinnabar.acycle-harness-portable',
-        '--app-version=0.7.1', '--darwin-dark-mode-support', '--app-category-type=public.app-category.education')
+        '--app-version=0.7.2', '--darwin-dark-mode-support', '--app-category-type=public.app-category.education')
     built = staging / 'electron' / 'Acycle Harness-darwin-arm64' / 'Acycle Harness.app'
     app = destination / 'Acycle Harness.app'
     shutil.move(str(built), app)
@@ -78,13 +84,20 @@ def build(kit, destination, staging):
     node = resources / 'node' / 'bin' / 'node'
     # The pure-Python wheel is installed at build time, offline, into this bundle.
     run(python,'-I','-m','pip','install','--no-index','--no-deps',
-        work / 'packages' / 'acycle_deepseek-0.7.0-py3-none-any.whl')
+        work / 'packages' / 'acycle_deepseek-0.7.2-py3-none-any.whl')
     runtime = resources / 'runtime'
     runtime.mkdir()
     for name in ('package.json','package-lock.json'):
         shutil.copy2(HERE / 'runtime' / name, runtime / name)
     (runtime / 'packages').mkdir()
-    shutil.copy2(work / 'packages' / 'dsh-acycle-0.7.0.tgz', runtime / 'packages')
+    shutil.copy2(work / 'packages' / 'dsh-acycle-0.7.2.tgz', runtime / 'packages')
+    # Bind the local tarball to this build while preserving all external npm pins.
+    lock_file = runtime / 'package-lock.json'
+    lock = json.loads(lock_file.read_text())
+    plugin = runtime / 'packages' / 'dsh-acycle-0.7.2.tgz'
+    digest = base64.b64encode(hashlib.sha512(plugin.read_bytes()).digest()).decode('ascii')
+    lock['packages']['node_modules/dsh-acycle']['integrity'] = 'sha512-' + digest
+    lock_file.write_text(json.dumps(lock, indent=2) + '\n')
     env = dict(os.environ)
     env['PATH'] = str(resources/'node'/'bin') + os.pathsep + env['PATH']
     run(node,resources/'node'/'lib'/'node_modules'/'npm'/'bin'/'npm-cli.js',

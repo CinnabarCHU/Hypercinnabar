@@ -42,8 +42,9 @@ export function configure(p, connection) {
   const profile=join(p.home,'profiles','web');
   const plugin={id:'acycle-native',name:pathToFileURL(join(p.runtime,'node_modules','dsh-acycle','index.mjs')).href,
     config:{python:p.python,workspace:connection.workspace,guiSession:connection.guiSession,
+      menuRoot:join(p.workspace,'menu'),acycleRoot:join(p.workspace,'menu','upstream','master'),
       matlabExecutable:connection.matlabExecutable}};
-  const persona='You are the Acycle GUI research assistant. This portable demonstration connects to the already open MATLAB window. For this window use acycle_gui_inspect, acycle_gui_open, acycle_gui_update and acycle_gui_events. Inspect before editing, retain physical units, and use window_id plus expected_revision. Do not call batch menu tools: this distribution is configured for the live GUI. Filter and image_profile are supported live features; other Acycle menus remain available to the user in MATLAB. When the user draws an image profile, ask them to choose Finish profile and send a follow-up message, then query events. No automatic completion wake-up is implemented. Never report an action as successful without its actual tool result.';
+  const persona='You are the Acycle GUI research assistant. This portable demonstration connects to the already open MATLAB window. For this window use acycle_gui_inspect, acycle_gui_open, acycle_gui_update and acycle_gui_events. Inspect before editing, retain physical units, and use window_id plus expected_revision. For batch analyses use the packaged Acycle 3.1.1 menu or native tools. Record the selected operation and use its matching journal for replay. Filter and image_profile are supported live features; other Acycle menus remain available to the user in MATLAB. When the user draws an image profile, ask them to choose Finish profile and send a follow-up message, then query events. No automatic completion wake-up is implemented. Never report an action as successful without its actual tool result.';
   const patch=[
     {id:'agent-preset-registry',config:{default:'acycle'}},
     {id:'hmr',disabled:true},

@@ -1,0 +1,14 @@
+{
+  "name": "acycle_interpolate_pro",
+  "arguments": {
+    "input_path": "series.csv",
+    "parameters": {
+      "method": "linear",
+      "dt": 0.5,
+      "coordinate_unit": "m",
+      "gap_policy": "interpolate",
+      "endpoint_policy": "gui"
+    },
+    "label": "linear interpolate 0.5 m"
+  }
+}

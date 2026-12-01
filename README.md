@@ -1,4 +1,8 @@
-# Acycle GUIDE-free desktop PoC
+# Acycle 3.1.1 + Harness 0.7.2 RC1
+
+[下载与验收说明](migration/poc/ACCEPTANCE.zh-CN.md) · [Release](https://github.com/CinnabarCHU/Hypercinnabar/releases/tag/acycle-3.1.1-harness-v0.7.2-rc.1)
+
+## Acycle desktop
 
 The runnable distribution contains a code-defined desktop, a versioned Core and a MATLAB CLI. Unpack the workflow artifact, open its folder in MATLAB and run `ac`. The source checkout can produce the same distribution with `python migration/poc/build.py --output .acycle-runtime` after initializing both submodules. [中文说明及示例](migration/poc/README.zh-CN.md) · [MATLAB desktop checks and downloads](https://github.com/CinnabarCHU/Hypercinnabar/actions/workflows/acycle-poc.yml?query=branch%3Aacycle-guide-free-poc)
 

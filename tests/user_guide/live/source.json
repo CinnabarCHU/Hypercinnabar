@@ -1,0 +1,22 @@
+{
+  "provider": "DeepSeek official API",
+  "model": "deepseek-flash",
+  "requested_model": "deepseek-flash",
+  "prompt": "工作区有一份无表头的两列深度序列 series.csv，单位是米。请使用 Acycle 将它按 0.5 米步长做线性插值，贯穿所有间距，保留原始观测文件，请实际调用相应科学工具。",
+  "tools_offered": [
+    "acycle_analyze",
+    "acycle_coco",
+    "acycle_ecoco",
+    "acycle_inspect",
+    "acycle_interpolate_pro",
+    "acycle_menu_catalog",
+    "acycle_swa",
+    "acycle_tune"
+  ],
+  "calls": [
+    "acycle_inspect",
+    "acycle_interpolate_pro"
+  ],
+  "plugin_version": "0.7.2",
+  "input_sha256": "258722c6d30c6c2426197d49c84ed21b992a7e8cb04bbc59c12aa801ca3b1f7a"
+}

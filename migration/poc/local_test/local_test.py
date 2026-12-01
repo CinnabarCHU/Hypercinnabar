@@ -44,8 +44,8 @@ def prepare():
         npm_command = [npm]
     else:
         raise RuntimeError('The npm-cli.js supplied with Node.js could not be located.')
-    wheel = ROOT / 'packages/acycle_deepseek-0.7.0-py3-none-any.whl'
-    plugin = ROOT / 'packages/dsh-acycle-0.7.0.tgz'
+    wheel = ROOT / 'packages/acycle_deepseek-0.7.2-py3-none-any.whl'
+    plugin = ROOT / 'packages/dsh-acycle-0.7.2.tgz'
     if not wheel.is_file() or not plugin.is_file():
         raise RuntimeError('Extract the complete ZIP before preparing the environment.')
     if not python_path().is_file():
@@ -74,7 +74,7 @@ def configuration():
     if Path(connection['workspace']).resolve() != (ROOT / 'study').resolve():
         raise RuntimeError('The demo directory moved. Run start_local_demo again in its current folder.')
     plugin = {'id':'acycle-native','name':'dsh-acycle','config':{
-        'python':str(python_path()), 'workspace':connection['workspace'],
+        'python':str(python_path()),'menuRoot':str(ROOT/'menu'),'acycleRoot':str(ROOT/'menu/upstream/master'), 'workspace':connection['workspace'],
         'guiSession':connection['guiSession']}}
     output = ROOT / 'generated/harness-plugin.json'
     output.write_text(json.dumps(plugin,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

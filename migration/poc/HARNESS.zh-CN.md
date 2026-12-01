@@ -1,12 +1,12 @@
 # 在 DeepSeek Harness 中协作操作 Acycle 桌面
 
-本测试版组合了 Acycle 代码式 GUI、`acycle-deepseek` Python wheel 和 `dsh-acycle` 插件 0.7.0。当前可编辑窗口是旧版带通预览。图像剖面另有一扇供用户非阻塞点选的窗口。批处理入口依然可以独立运行。
+本测试版组合了 Acycle 代码式 GUI、`acycle-deepseek` Python wheel 和 `dsh-acycle` 插件 0.7.2。当前可编辑窗口是旧版带通预览。图像剖面另有一扇供用户非阻塞点选的窗口。批处理入口依然可以独立运行。
 
 ## 安装与连接
 
 1. 解压 GUI，在 MATLAB 中切到含 `ac.m` 的目录，运行 `ac`。选择 **Help → Connect to Acycle Harness…**，复制对话框给出的本机会话目录。也可以在同一 MATLAB 命令窗口执行 `acgui.share()` 得到相同路径。
-2. 在 Harness 使用的 Python 环境安装包内的 wheel，例如 `python -m pip install acycle_deepseek-0.7.0-py3-none-any.whl`。桌面通过限于本机的临时目录接收四类 JSON 请求，用户继续在原来的 MATLAB 窗口工作。
-3. 在已有 DeepSeek Harness 的 npm 项目中执行 `npm install /absolute/path/dsh-acycle-0.7.0.tgz`，在已有 Acycle 插件配置中设定下面三项。保留已有批处理配置。0.2.2-rc.5 preset 需要官方 native tool executor。桌面与插件的 Python 连接器运行在同一台机器上。
+2. 在 Harness 使用的 Python 环境安装包内的 wheel，例如 `python -m pip install acycle_deepseek-0.7.2-py3-none-any.whl`。桌面通过限于本机的临时目录接收四类 JSON 请求，用户继续在原来的 MATLAB 窗口工作。
+3. 在已有 DeepSeek Harness 的 npm 项目中执行 `npm install /absolute/path/dsh-acycle-0.7.2.tgz`，在已有 Acycle 插件配置中设定下面三项。保留已有批处理配置。0.2.2-rc.5 preset 需要官方 native tool executor。桌面与插件的 Python 连接器运行在同一台机器上。
 
 ```json
 {

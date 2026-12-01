@@ -1,0 +1,83 @@
+name: Acycle 3.1.1 and Harness acceptance
+on:
+  push:
+    branches: [acycle-3.1.1-harness]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested 0.7.2 release candidate
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  KIT: Acycle_3.1.1_Harness_0.7.2
+jobs:
+  kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.3'}
+      - run: python -m pip install build scipy pytest pillow
+      - name: Assemble GUI, original batch runtimes and installed packages from this commit
+        run: |
+          python tests/user_guide/verify_fixtures.py
+          python migration/poc/local_test/assemble.py --destination "$RUNNER_TEMP/$KIT"
+          python -m pip install "$RUNNER_TEMP/$KIT"/packages/*.whl
+          python harness/build.py "$RUNNER_TEMP/harness-test"
+          cd "$RUNNER_TEMP/harness-test"
+          ACYCLE_TEST_SOURCE="$GITHUB_WORKSPACE/upstream/master" python -m pytest -q tests
+          node --test plugin/tests/{plugin,attachments,credential-boundary}.test.mjs
+          node --test "$GITHUB_WORKSPACE/migration/poc/portable_macos/test-portable.mjs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acycle-311-kit
+          path: ${{ runner.temp }}/${{ env.KIT }}.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+  guide:
+    needs: kit
+    uses: ./.github/workflows/acycle-guide-installed-tools.yml
+  mac:
+    needs: kit
+    uses: ./.github/workflows/acycle-portable-macos.yml
+  release:
+    needs: [guide, mac]
+    if: inputs.publish || contains(github.event.head_commit.message, '[release 0.7.2-rc.1]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: acycle-3.1.1-harness-v0.7.2-rc.1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: acycle-311-kit, path: dist}
+      - uses: actions/download-artifact@v4
+        with: {name: acycle-311-macos, path: dist}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acycle-311-evidence-*
+          path: receipts
+      - name: Publish the packages that passed acceptance
+        run: |
+          python -m zipfile -c dist/Acceptance_3.1.1_0.7.2.zip receipts
+          (cd dist && sha256sum *.zip > SHA256SUMS)
+          if gh release view "$TAG" --json isDraft > "$RUNNER_TEMP/release.json" 2>/dev/null; then
+            test "$(jq -r .isDraft "$RUNNER_TEMP/release.json")" = true
+            test "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+          else
+            gh release create "$TAG" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Acycle 3.1.1 + Harness 0.7.2 RC1" --notes-file migration/poc/ACCEPTANCE.zh-CN.md
+          fi
+          gh release upload "$TAG" dist/* --clobber
+          gh release edit "$TAG" --draft=false --prerelease --latest=false

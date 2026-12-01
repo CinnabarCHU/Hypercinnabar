@@ -1,4 +1,4 @@
-**Acycle GUI + Harness 0.7.0 本地试用包**
+**Acycle GUI + Harness 0.7.2 本地试用包**
 
 先解压整个 ZIP，再操作其中的文件。GUI 和插件来自已通过 MATLAB R2024b 实窗验收的版本，本包另附启动入口、合成数据、环境安装器和本机检查命令。
 
@@ -45,14 +45,14 @@ python3 local_test.py events
 
 **接入你已有的 Harness 聊天环境**
 
-1. 在现有 Harness 的插件管理器中安装 `packages/dsh-acycle-0.7.0.tgz`。npm 部署可在对应项目中执行 `npm install /绝对路径/dsh-acycle-0.7.0.tgz`。
+1. 在现有 Harness 的插件管理器中安装 `packages/dsh-acycle-0.7.2.tgz`。npm 部署可在对应项目中执行 `npm install /绝对路径/dsh-acycle-0.7.2.tgz`。
 2. 运行下面的命令，打开生成的 `generated/harness-plugin.json`。
 
 ```sh
 python3 local_test.py config
 ```
 
-3. 将其中的 `python`、`workspace` 和 `guiSession` 填到现有 Acycle preset 的 `acycle-native` 插件配置中。使用 `0.2.2-rc.5` 宿主时，preset 应启用官方 native tool executor。模型和 API key 使用你本机 Harness 的设置。
+3. 将其中的 `python`、`workspace`、`menuRoot`、`acycleRoot` 和 `guiSession` 填到现有 Acycle preset 的 `acycle-native` 插件配置中。使用 `0.2.2-rc.5` 宿主时，preset 应启用官方 native tool executor。模型和 API key 使用你本机 Harness 的设置。
 4. 在聊天中输入“读取当前滤波窗口的频带与单位，然后把频率下限改为 0.04、上限改为 0.06 cycles/m”。也可以输入“打开 core.png，我来选择剖线”，点选后再要求助手读取完成事件。
 
 GUI 连接在每次重新开启 MATLAB 主窗口后更新，届时重新运行 `config` 并更新 `guiSession`。这个包提供现有聊天宿主的插件和配置，工具执行器供本地命令验收使用。完整 DeepSeek Harness 聊天应用可使用你已有的安装。
@@ -61,9 +61,9 @@ GUI 连接在每次重新开启 MATLAB 主窗口后更新，届时重新运行 `
 
 `study/series.csv` 有 256 行，无表头。第一列为 0–255 米，第二列为周期 20 米的正弦与振幅 0.2、周期 5 米的余弦之和。`study/second.csv` 是周期 17 米的余弦，用于换数据试验。`study/core.png` 是合成灰度条带图，适合测试剖面选点。
 
-本机协作演示覆盖带通滤波和图像剖面。去趋势、SWA 等功能可从 GUI 菜单试用，其实时 Harness 接口仍待扩展。事件由 `events` 命令或聊天工具查询。独立的菜单批处理插件接口使用完整迁移源码检出。[批处理配置说明](https://github.com/CinnabarCHU/Hypercinnabar/blob/acycle-harness-gui-poc/harness/README.zh-CN.md)
+本机协作演示覆盖带通滤波和图像剖面。去趋势、SWA 等功能可从 GUI 菜单试用，其实时 Harness 接口仍待扩展。事件由 `events` 命令或聊天工具查询。菜单批处理使用包内的 `menu/`。直接调用 3.1.1 数值函数使用 `menu/upstream/master/`。[批处理配置说明](https://github.com/CinnabarCHU/Hypercinnabar/blob/acycle-harness-gui-poc/harness/README.zh-CN.md)
 
-macOS、Windows 和 Linux 使用相同的 MATLAB 与 Python 入口。完整实窗验收已在 Ubuntu 24.04、MATLAB R2024b 完成，macOS / Windows 的实机运行仍需本地确认。
+macOS、Windows 和 Linux 使用相同的 MATLAB 与 Python 入口。桌面验证涵盖 Ubuntu 的 MATLAB R2024b 和 macOS 15 Apple Silicon 的 R2024a。Windows 和 Ventura 13.2.1 仍需实机确认。
 
 原 GUI、CLI 和 Core 的使用说明位于 `acycle/README.zh-CN.md`。发行包来源与构建信息见 `LOCAL_TEST_MANIFEST.json`，文件校验值见 `SHA256SUMS.txt`。
 

@@ -1,0 +1,80 @@
+name: Chapter 6 through the installed Harness
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  installed:
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [insolation, etp, wayao]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      KIT: Acycle_3.1.1_Harness_0.7.2
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.3'}
+      - uses: actions/download-artifact@v4
+        with: {name: acycle-311-kit, path: '${{ runner.temp }}'}
+      - name: Install wheel and plugin from the candidate ZIP
+        run: |
+          cd "$RUNNER_TEMP"
+          unzip -q "$KIT.zip"
+          (cd "$KIT" && sha256sum -c --quiet SHA256SUMS.txt)
+          python -m pip install numpy "$KIT"/packages/*.whl
+          npm install --prefix "$RUNNER_TEMP/dsh" --no-fund --no-audit @deepseek-ai/dsh-tools@0.2.2-rc.5 @deepseek-ai/dsh-system-prompt@0.2.2-rc.5 @deepseek-ai/dsh-skill@0.2.2-rc.5 @deepseek-ai/dsh-tool-executor-native@0.2.2-rc.5 "$RUNNER_TEMP/$KIT"/packages/*.tgz
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2024b
+          products: Signal_Processing_Toolbox Statistics_and_Machine_Learning_Toolbox Curve_Fitting_Toolbox Optimization_Toolbox
+      - uses: actions/checkout@v4
+        with:
+          repository: matlab-actions/run-command
+          ref: 37b454c384483087929a3d652be474ba585a9659
+          path: .ci-mathworks
+          persist-credentials: false
+      - name: Run the fixed recipe through registered tools and compare raw arrays
+        env:
+          EXAMPLE: ${{ matrix.example }}
+          MW_BATCH_LICENSING_ONLINE: 'true'
+        run: |
+          export ACYCLE_MW="$GITHUB_WORKSPACE/.ci-mathworks/dist/bin/glnxa64/run-matlab-command"
+          chmod +x "$ACYCLE_MW"
+          export MATLAB_EXECUTABLE="$RUNNER_TEMP/acycle-matlab" ACYCLE_PYTHON="$(command -v python)"
+          export ACYCLE_HARNESS_RUNTIME="$RUNNER_TEMP/dsh" ACYCLE_WORKSPACE="$RUNNER_TEMP/ws"
+          export ACYCLE_MENU_ROOT="$RUNNER_TEMP/$KIT/menu"
+          export ACYCLE_ROOT="$ACYCLE_MENU_ROOT/upstream/master"
+          mkdir -p "$ACYCLE_WORKSPACE"
+          cat > "$MATLAB_EXECUTABLE" <<'SH'
+          #!/usr/bin/env bash
+          set -eu
+          [[ $# -eq 2 && $1 == -batch ]]
+          exec "$ACYCLE_MW" "rng(20261123,'twister'); $2"
+          SH
+          chmod +x "$MATLAB_EXECUTABLE"
+          "$ACYCLE_MW" "addpath(fullfile(pwd,'tests','user_guide')); r=run_user_guide(getenv('ACYCLE_MENU_ROOT'),fullfile(getenv('RUNNER_TEMP'),'graded'),getenv('EXAMPLE'),'installed'); assert(r.execution_ok,'Incomplete Harness workflow');"
+          python tests/user_guide/accept_candidate.py "$RUNNER_TEMP" "$RUNNER_TEMP/$KIT" "$RUNNER_TEMP/evidence/$EXAMPLE.json" "$GITHUB_SHA"
+          if [[ "$EXAMPLE" == insolation ]]; then
+            cp tests/user_guide/live/series.csv "$ACYCLE_WORKSPACE/series.csv"
+            node tests/user_guide/registered_tool.mjs tests/user_guide/live/request.json "$RUNNER_TEMP/live-result.json"
+            python tests/user_guide/live/check.py "$ACYCLE_WORKSPACE" "$RUNNER_TEMP/live-result.json" "$RUNNER_TEMP/evidence/live-interpolation.json" "$GITHUB_SHA"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acycle-311-evidence-${{ matrix.example }}
+          path: |
+            ${{ runner.temp }}/evidence/
+            ${{ runner.temp }}/graded/report.json
+            ${{ runner.temp }}/graded/mtm.csv
+            ${{ runner.temp }}/graded/age-tiepoints.csv
+            ${{ runner.temp }}/graded/tuned.csv
+            ${{ runner.temp }}/graded/*-plot-figure_01.png
+          retention-days: 1
+          if-no-files-found: warn

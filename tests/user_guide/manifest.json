@@ -1,0 +1,50 @@
+{
+  "guide": "Acycle v2.8 User Guide, 2025-07-18",
+  "chapter": 6,
+  "source_commit": "b52ea9f510f3be00bde9a0238b9898a1e2315b74",
+  "comparison_commit": "dcba4279168745b563e0535b954297023dd62fc7",
+  "seed": 20261123,
+  "files": {
+    "doc/Acycle_Users_Guide.pdf": {
+      "sha256": "b3d77c3e16588d88731311a2ad89c9dfef476938b74cb21e67eac1ab470c8f61",
+      "bytes": 34198669
+    },
+    "data/Examples/Example-Insol-t-0-2000ka-day-80-lat-65-meandaily-La04.txt": {
+      "sha256": "6397fd514c2efba370c59a28cb10224b96d3e498469aa0e80bb0eb3d1bc6933c",
+      "bytes": 32705
+    },
+    "data/Examples/Example-La2004-1E.5T-1P-0-2000.txt": {
+      "sha256": "9653ac0d10ea7e4bad40afd4b553bacc3901b9c38e88b3da598e12f23565354f",
+      "bytes": 34917
+    },
+    "data/Examples/Example-WayaoCarnianGR0.txt": {
+      "sha256": "f39dcc29be09cd5a07ef1dcdd20c6fa30499213c204ce4897ac02d9f6f086c21",
+      "bytes": 7206
+    },
+    "data/La04.mat": {
+      "sha256": "0c3de663b1c9229fff2bcbf628cdfac83162bdaa15f7e93f8886d85c314a518f",
+      "bytes": 5731698
+    }
+  },
+  "acceptance": {
+    "peaks": "Nearest strict local maximum: within one unpadded Rayleigh bin 1/(N*dt), OR rounds to the guide value at its printed precision. Both subtests and the unrounded peak are reported. This prevents e.g. 1.82045 m from falsely failing a printed ~1.8 m claim.",
+    "coco_rate": "8.1 +/- 0.6 cm/kyr",
+    "coco_p": "<=0.001, evaluated independently of the rate",
+    "master_mtm": "same frequency vector and relative power error below 1e-10",
+    "replay": "Exact MTM arrays and exact COCO arrays, with the journal restoring initial RNG state.",
+    "plotting": "each registered plotter must execute and create output",
+    "qualitative": "405-kyr modulation, visual eCOCO pattern and visual wavelet bands require additional inspection; finite arrays alone do not verify these claims"
+  },
+  "ambiguities": [
+    "Insolation prose says June 22; shipped fixture filename says day-80. Use the shipped file unchanged.",
+    "ETP prose says E+T-P; fixture filename says 1E.5T-1P. Use the shipped file unchanged.",
+    "Manual-nfft GUIDE callback leaves padtimes undefined. The wrapper explicit-nfft branch is selected with padtimes=5 and nzeropad=N for insolation/ETP.",
+    "ETP evolutionary settings show step=3.2; result title shows step=2. Use settings screenshot.",
+    "Wavelet input screenshot says max 1000; newer settings says 700. Use 700 and unrectified Torrence-Compo method_sel=3.",
+    "Wayao text calls 40 m 1.5-2 times 33.9 m, which is arithmetically inconsistent. Use the explicit 40 m.",
+    "COCO screenshot shows 500 simulations, subsequent filename 1000. Use 1000, explicitly allowed by prose. eCOCO uses screenshot 500.",
+    "COCO displayed 301 rates but rounded endpoints/step give 300; preserve entered decimals.",
+    "AgeScale receives saved age tiepoints, not the historical full model edge extrapolation. Both are retained for diagnosis.",
+    "Wayao p.122 prose specifies 5x padding and log power fit (model 2), but its settings screenshot shows NFFT=534 and model 1 (linear power). The main run follows the prose; additional diagnostics preserve 5N/linear and N/linear settings. Initial audit attempts used 5N/linear."
+  ]
+}

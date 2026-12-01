@@ -17,6 +17,8 @@ test('relocated bundle regenerates local absolute paths without overwriting user
     p=paths(moved,join(moved,'Acycle Harness.app','Contents','Resources'));
     const plugin=configure(p,{workspace:join(p.workspace,'study'),guiSession:join(p.tmp,'new-session')});
     assert.equal(plugin.config.workspace,join(moved,'Workspace','study'));
+    assert.equal(plugin.config.menuRoot,join(moved,'Workspace','menu'));
+    assert.equal(plugin.config.acycleRoot,join(moved,'Workspace','menu','upstream','master'));
     assert.ok(plugin.config.python.startsWith(moved));
     assert.equal(readFileSync(join(p.home,'.credentials.yaml'),'utf8'),'refs: {}\n');
     const env=environment(p,{HOME:'/real/home',PATH:'/untrusted',PYTHONHOME:'/system',NODE_OPTIONS:'--bad'});

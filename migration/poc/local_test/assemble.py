@@ -7,30 +7,68 @@ import math
 from pathlib import Path
 import shutil
 import struct
+import subprocess
+import sys
+import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import zlib
 
-EXPECTED = {
-    'packages/acycle_deepseek-0.7.0-py3-none-any.whl':'d4b0bb18fa6c29065a788fbd78c0ff218b896d113c01eaedaf702c79f60544ca',
-    'packages/dsh-acycle-0.7.0.tgz':'187f9d4121437d4c223a6ff5f88ffbdd86d936340eb074a2621df656d3601211',
-    'acycle/matlab/+acgui/live.m':'a2e3e3606a4e36e952aa914e6f9101b6ae12bed8ba3746433344790ce0e28b47',
-    'acycle/acycle-runtime.json':'48638f3fbf72cbf1066e87f03ddf98cc2e172e355c2290a402709f73d7fcdd24',
-}
+ROOT = Path(__file__).resolve().parents[3]
+VERSION = '0.7.2'
+ACYCLE = '3.1.1'
+
+
+def git(root, *args):
+    return subprocess.check_output(['git', '-C', str(root), *args])
+
+
+def tracked_copy(source, target, *paths):
+    files = git(source, 'ls-files', '-z', '--', *paths).decode().split('\0')
+    for name in filter(None, files):
+        dest = target / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / name, dest)
+
+
+def build_components(destination, staging):
+    python = sys.executable
+    gui = destination / 'acycle'
+    subprocess.run([python, ROOT/'migration/poc/build.py', '--output', gui], check=True)
+    subprocess.run([python, ROOT/'migration/poc/check.py', gui], check=True)
+    harness = staging / 'harness'
+    subprocess.run([python, ROOT/'harness/build.py', harness], check=True)
+    packages = destination / 'packages'
+    packages.mkdir()
+    subprocess.run([python, '-m', 'build', '--wheel', '--outdir', packages, harness], check=True)
+    subprocess.run(['npm', 'pack', '--silent', '--pack-destination', packages], cwd=harness/'plugin', check=True)
+
+    # The catalogued native entry points must resolve the unmodified master.
+    # The batch menus also use the original GUIDE sources; the desktop is code-only.
+    menu = destination / 'menu'
+    tracked_copy(ROOT, menu, 'code', 'matlab', 'setup_migration.m', 'LICENSE',
+                 'upstream/recovered', 'upstream/compatibility')
+    revisions = {}
+    for name in ('acycle', 'master', 'harness'):
+        relative = 'upstream/' + name
+        pinned = git(ROOT, 'rev-parse', 'HEAD:' + relative).decode().strip()
+        if git(ROOT/relative, 'rev-parse', 'HEAD').decode().strip() != pinned:
+            raise ValueError('Unexpected submodule checkout: ' + relative)
+        revisions[name] = pinned
+        if name != 'harness':
+            tracked_copy(ROOT/relative, menu/relative, '.')
+    return revisions
 
 
 def png_chunk(kind, data):
     return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
 
 
-def assemble(artifact, destination):
-    for name, expected in EXPECTED.items():
-        if hashlib.sha256((artifact/name).read_bytes()).hexdigest()!=expected:
-            raise ValueError('Unexpected source artifact '+name)
+def assemble(destination):
     if destination.exists():
-        raise FileExistsError('Choose a new assembly directory '+str(destination))
+        raise FileExistsError('Choose a new assembly directory ' + str(destination))
     destination.mkdir(parents=True)
-    for name in ('acycle','packages'):
-        shutil.copytree(artifact/name,destination/name)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
+        revisions = build_components(destination, Path(stage))
     source = Path(__file__).resolve().parent
     for name in ('start_local_demo.m','local_test.py','check_harness.mjs','README.zh-CN.md'):
         shutil.copyfile(source/name,destination/name)
@@ -54,10 +92,10 @@ def assemble(artifact, destination):
     header=struct.pack('>IIBBBBB',width,height,8,0,0,0,0)
     (study/'core.png').write_bytes(b'\x89PNG\r\n\x1a\n'+png_chunk(b'IHDR',header)+
         png_chunk(b'IDAT',zlib.compress(bytes(pixels),9))+png_chunk(b'IEND',b''))
-    manifest={'version':'0.7.0','source_commit':'514d059226425d0101418d3bb23c44bf91f66709',
-        'source_run':'https://github.com/CinnabarCHU/Hypercinnabar/actions/runs/45193226531',
-        'artifact_id':14828515569,'verified_components_sha256':EXPECTED,
-        'harness_tools_version':'0.2.2-rc.5',
+    source_commit = git(ROOT, 'rev-parse', 'HEAD').decode().strip()
+    manifest = {'version':VERSION, 'acycle_version':ACYCLE, 'revisions':revisions,
+        'source_commit':source_commit, 'harness_tools_version':'0.2.2-rc.5',
+        'menu_root':'menu', 'native_root':'menu/upstream/master',
         'entry_point':'start_local_demo.m','test_command':'python3 local_test.py check',
         'sample_coordinate_unit':'m','sample_frequency_unit':'cycles/m'}
     (destination/'LOCAL_TEST_MANIFEST.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
@@ -82,7 +120,6 @@ def assemble(artifact, destination):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--artifact',required=True,type=Path)
     parser.add_argument('--destination',required=True,type=Path)
     args=parser.parse_args()
-    assemble(args.artifact.resolve(),args.destination.resolve())
+    assemble(args.destination.resolve())
