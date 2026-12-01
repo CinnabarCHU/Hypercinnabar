@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import zlib
 
@@ -100,7 +101,13 @@ def assemble(destination):
         'sample_coordinate_unit':'m','sample_frequency_unit':'cycles/m'}
     (destination/'LOCAL_TEST_MANIFEST.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
     lines=[]
+    portable_names={}
     for file in sorted(destination.rglob('*')):
+        relative = file.relative_to(destination).as_posix()
+        normalized = unicodedata.normalize('NFD', relative).casefold()
+        if normalized in portable_names:
+            raise ValueError(f'Paths collide on macOS: {relative} and {portable_names[normalized]}')
+        portable_names[normalized] = relative
         if file.is_file():
             lines.append(hashlib.sha256(file.read_bytes()).hexdigest()+'  '+file.relative_to(destination).as_posix())
     (destination/'SHA256SUMS.txt').write_text('\n'.join(lines)+'\n',encoding='utf-8')

@@ -58,7 +58,7 @@ jobs:
           exec "$ACYCLE_MW" "rng(20261123,'twister'); $2"
           SH
           chmod +x "$MATLAB_EXECUTABLE"
-          "$ACYCLE_MW" "addpath(fullfile(pwd,'tests','user_guide')); r=run_user_guide(getenv('ACYCLE_MENU_ROOT'),fullfile(getenv('RUNNER_TEMP'),'graded'),getenv('EXAMPLE'),'installed'); assert(r.execution_ok,'Incomplete Harness workflow');"
+          "$ACYCLE_MW" "addpath(fullfile(pwd,'tests','user_guide')); cd(getenv('ACYCLE_WORKSPACE')); r=run_user_guide(getenv('ACYCLE_MENU_ROOT'),fullfile(getenv('RUNNER_TEMP'),'graded'),getenv('EXAMPLE'),'installed'); if ~r.execution_ok, disp(r.fatal); end; assert(r.execution_ok,'Incomplete Harness workflow');"
           python tests/user_guide/accept_candidate.py "$RUNNER_TEMP" "$RUNNER_TEMP/$KIT" "$RUNNER_TEMP/evidence/$EXAMPLE.json" "$GITHUB_SHA"
           if [[ "$EXAMPLE" == insolation ]]; then
             cp tests/user_guide/live/series.csv "$ACYCLE_WORKSPACE/series.csv"

@@ -1,4 +1,4 @@
-function [retval,id] = analyzer(params,id)
+function [retval,id] = modernSpectralMoments(params,id)
 % SpectralMoments.analyzer parameters: data options.
 % Source: https://github.com/mingsongli/acycle/blob/dcba4279168745b563e0535b954297023dd62fc7/code/seriesanalysis/acycleSpectralMoments.m
 if nargin < 2, id = []; end

@@ -52,6 +52,12 @@ jobs:
           MATLAB_PREFDIR: ${{ runner.temp }}/Acycle_3.1.1_Harness_0.7.2_macOS_arm64/State/matlab-prefs
         with:
           command: addpath(fullfile(pwd,'migration','poc','local_test')); cd(fullfile(getenv('RUNNER_TEMP'),'Acycle_3.1.1_Harness_0.7.2_macOS_arm64','Workspace')); ci_host;
+      - name: Test both spectral moment contracts on the case-insensitive filesystem
+        uses: matlab-actions/run-command@v2
+        env:
+          ACYCLE_LOG_DIR: ${{ runner.temp }}/moments-journals
+        with:
+          command: addpath(fullfile(pwd,'tests','user_guide')); check_spectral_moments(fullfile(getenv('RUNNER_TEMP'),'Acycle_3.1.1_Harness_0.7.2_macOS_arm64','Workspace'));
       - name: Finalize clean deliverable
         run: |
           python migration/poc/portable_macos/finalize.py "$RUNNER_TEMP/Acycle_3.1.1_Harness_0.7.2_macOS_arm64"
