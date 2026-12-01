@@ -1,6 +1,6 @@
-# Acycle 3.1.1 + Harness 0.7.2 RC1
+# Acycle 3.1.1 + Harness 0.7.2 RC2
 
-[下载与验收说明](migration/poc/ACCEPTANCE.zh-CN.md) · [Release](https://github.com/CinnabarCHU/Hypercinnabar/releases/tag/acycle-3.1.1-harness-v0.7.2-rc.1)
+[下载与验收说明](migration/poc/ACCEPTANCE.zh-CN.md) · [Release](https://github.com/CinnabarCHU/Hypercinnabar/releases/tag/acycle-3.1.1-harness-v0.7.2-rc.2)
 
 ## Acycle desktop
 

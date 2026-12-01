@@ -1,0 +1,18 @@
+{
+  "runtime": "DeepSeek Harness SDK",
+  "mode": "live",
+  "status": "completed",
+  "model": "deepseek-flash",
+  "plugin_sha256": "ce597b8a3e0eb8b22f06d1abc1a590f09e31a5987ad612d053c7ea8571c8ece4",
+  "plugin_version": "0.7.2",
+  "input_sha256": "258722c6d30c6c2426197d49c84ed21b992a7e8cb04bbc59c12aa801ca3b1f7a",
+  "input_bytes": 24,
+  "user_prompt": "请读取所附 Acycle 数值文本的原始字节，报告文件的 SHA-256、逻辑行数和第一行。只需核对输入，不用做计算。",
+  "tools_called": [
+    "skill",
+    "acycle_import_attachment",
+    "acycle_inspect"
+  ],
+  "model_visible_acycle_tools": 20,
+  "answer": "## 输入文件核对（只检查结构，未做任何计算）\n\n| 项目 | 结果 |\n|---|---|\n| 文件名 | `series.csv` |\n| 大小 | 24 字节 |\n| SHA-256 | `258722c6d30c6c2426197d49c84ed21b992a7e8cb04bbc59c12aa801ca3b1f7a` |\n| 逻辑行数 | 4（其中 CRLF 0、LF 4、CR 0） |\n| 第一行 | `0,1` |\n| 换行格式 | LF（仅换行符，Unix 风格）；文件以换行符结尾 |\n| 读取路径 | `/tmp/acycle311-test-1Y71aKK5/official-work/.acycle/imports/258722c6d30c6c2426197d49c84ed21b992a7e8cb04bbc59c12aa801ca3b1f7a/series.csv` |\n\n补充说明：\n\n- 导入是逐字节的原样复制，没有改写、转码或归一化换行符；哈希与附件记录一致，因此可以确认文件内容未被改动。\n- 结构预览的前四行是 `0,1`、`1.4,3.8`、`2.6,6.2`、`4,9`，看起来是两列数值，并且没有表头；但这只是结构预览，不构成样本数验证或数值质量检查。\n- 行数是文本行数。按约定，这类计数不是经过验证的采样点数，也不是间距、范围、缺失值或重复坐标的检查结果——这些数值质量检查应在 MATLAB 中执行，本次没有运行。\n\n如果后续需要分析，请告知：两列各代表什么（例如深度与代理指标）、坐标单位、采样是否为等间距，以及你的科学问题（探索周期性，还是检验指定的轨道/年代假设）。"
+}

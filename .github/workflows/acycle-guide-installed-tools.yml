@@ -61,6 +61,7 @@ jobs:
           "$ACYCLE_MW" "addpath(fullfile(pwd,'tests','user_guide')); cd(getenv('ACYCLE_WORKSPACE')); r=run_user_guide(getenv('ACYCLE_MENU_ROOT'),fullfile(getenv('RUNNER_TEMP'),'graded'),getenv('EXAMPLE'),'installed'); if ~r.execution_ok, disp(r.fatal); end; assert(r.execution_ok,'Incomplete Harness workflow');"
           python tests/user_guide/accept_candidate.py "$RUNNER_TEMP" "$RUNNER_TEMP/$KIT" "$RUNNER_TEMP/evidence/$EXAMPLE.json" "$GITHUB_SHA"
           if [[ "$EXAMPLE" == insolation ]]; then
+            cp tests/user_guide/live/sdk-inspect.json "$RUNNER_TEMP/evidence/sdk-inspect.json"
             cp tests/user_guide/live/series.csv "$ACYCLE_WORKSPACE/series.csv"
             node tests/user_guide/registered_tool.mjs tests/user_guide/live/request.json "$RUNNER_TEMP/live-result.json"
             python tests/user_guide/live/check.py "$ACYCLE_WORKSPACE" "$RUNNER_TEMP/live-result.json" "$RUNNER_TEMP/evidence/live-interpolation.json" "$GITHUB_SHA"

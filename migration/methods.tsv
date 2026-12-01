@@ -164,7 +164,7 @@ PowerDecomposition	helper	data	4	code/guicode/AC.m
 PowerDecomposition	plotter	pow	2	code/guicode/AC.m
 PowerSpectrum	analyzer	data method nw(MTM) padtimes(MTM/Periodogram) nzeropad(MTM/Periodogram) pd(Lomb) fmax(Lomb)	6	code/guicode/spectrum.m
 PowerSpectrum	helper	data	10	code/guicode/spectrum.fig | code/guicode/spectrum.m
-PowerSpectrum	plotter	fd1 po fmin fmax unit plot_x_period linlogY logfreq	31	code/guicode/spectrum.m | code/misc/update_spectral_x_period_mtm.m | code/seriesanalysis/ftestmtmML.m | code/seriesanalysis/plomb_robustar1.m
+PowerSpectrum	plotter	fd1 po fmin fmax unit plot_x_period linlogY logfreq	33	code/guicode/spectrum.m | code/misc/update_spectral_x_period_mtm.m | code/seriesanalysis/ftestmtmML.m | code/seriesanalysis/plomb_robustar1.m
 RGBToGray	analyzer	im_name	1	code/guicode/AC.m
 RGBToGray	plotter	I	1	code/guicode/AC.m
 RGBToLab	analyzer	im_name	1	code/guicode/AC.m

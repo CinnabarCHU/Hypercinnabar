@@ -12,6 +12,7 @@ from module_source_facts import ROOT, snapshots
 
 sys.path.insert(0, str(ROOT))
 from migration.export_method import executable
+from migration.master.role_paths import role_paths
 
 
 OUT = ROOT / 'audit/modules'
@@ -198,13 +199,15 @@ def role_tables(owners, all_facts):
         base = ROOT/'matlab'/namespace
         rows = read(ROOT/location)
         listed = {(v['package'],v['role']) for v in rows}
-        assert listed == {(f.parent.name[1:],f.stem) for f in base.glob('+*/*.m')}
+        paths = (role_paths(ROOT/'matlab') if version == 'master' else
+                 {(f.parent.name[1:], f.stem): (f, f) for f in base.glob('+*/*.m')})
+        assert listed == set(paths)
         for row in rows:
             package, role = row['package'], row['role']
             module = owners.names.get(package) or mapping[package]
             seen_packages.add(package)
-            path = base/('+'+package)/(role+'.m')
-            text = path.read_text(encoding='utf-8')
+            path, implementation = paths[package,role]
+            text = implementation.read_text(encoding='utf-8')
             op = re.search(r"(?:aclog\.invoke|accompat\.masterInvoke)\('([^']+)'",text)[1]
             body = executable(text)
             refs = defaultdict(list)

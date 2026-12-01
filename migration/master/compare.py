@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from scipy.io import loadmat
+from role_paths import role_paths
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -56,8 +57,7 @@ def verify_roles():
     found = set()
     by_source = defaultdict(set)
     count = 0
-    for file in sorted((ROOT/'matlab/+acmaster').glob('+*/*.m')):
-        method, role = file.parent.name[1:], file.stem
+    for (method, role), (_, file) in sorted(role_paths(ROOT/'matlab').items()):
         found.add((method, role))
         entry = listed[method, role]
         code = file.read_text(encoding='utf8').splitlines()

@@ -122,7 +122,8 @@ def master_dependencies(methods):
     if not (source / 'data' / 'La04.mat').is_file():
         raise ValueError('Check out the master data directory before exporting.')
     packages = ROOT / 'matlab' / '+acmaster'
-    index = {p.name[1:]: p for p in packages.glob('+*') if p.is_dir()}
+    index = {p.name[1:]: list(files_under(p)) for p in packages.glob('+*') if p.is_dir()}
+    index.update({p.stem: [p] for p in packages.glob('*.m') if p.read_text(encoding='utf8').lstrip().startswith('classdef ')})
     selected = set()
     pending = list(methods)
     while pending:
@@ -132,10 +133,12 @@ def master_dependencies(methods):
         if name in selected:
             continue
         selected.add(name)
-        for file in index[name].glob('*.m'):
+        for file in index[name]:
+            if file.suffix != '.m':
+                continue
             body = file.read_text(encoding='utf8')
             pending.extend(re.findall(r'\bacmaster\.([A-Za-z]\w*)\.', body))
-    files = {f for n in selected for f in files_under(index[n])}
+    files = {f for n in selected for f in index[n]}
     if any(f.suffix=='.m' and 'accompat.cocoTargetPath' in f.read_text(encoding='utf8') for f in files):
         files.add(ROOT/'upstream/compatibility/coco/freq2target.m')
     for shared in ('+accompat', '+aclog'):

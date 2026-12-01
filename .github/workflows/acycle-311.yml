@@ -25,10 +25,14 @@ jobs:
         with: {python-version: '3.12'}
       - uses: actions/setup-node@v4
         with: {node-version: '24.22.3'}
-      - run: python -m pip install build scipy pytest pillow
+      - run: python -m pip install build scipy pytest pillow miss-hit-core==0.9.44
       - name: Assemble GUI, original batch runtimes and installed packages from this commit
         run: |
           python tests/user_guide/verify_fixtures.py
+          python migration/check.py --figures
+          python migration/master/compare.py
+          python migration/menu/build.py
+          python audit/tools/build_module_inventory.py
           python migration/poc/local_test/assemble.py --destination "$RUNNER_TEMP/$KIT"
           python -m pip install "$RUNNER_TEMP/$KIT"/packages/*.whl
           python harness/build.py "$RUNNER_TEMP/harness-test"
@@ -51,12 +55,12 @@ jobs:
     uses: ./.github/workflows/acycle-portable-macos.yml
   release:
     needs: [guide, mac]
-    if: inputs.publish || contains(github.event.head_commit.message, '[release 0.7.2-rc.1]')
+    if: inputs.publish || contains(github.event.head_commit.message, '[release 0.7.2-rc.2]')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
-      TAG: acycle-3.1.1-harness-v0.7.2-rc.1
+      TAG: acycle-3.1.1-harness-v0.7.2-rc.2
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -77,7 +81,7 @@ jobs:
             test "$(jq -r .isDraft "$RUNNER_TEMP/release.json")" = true
             test "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
           else
-            gh release create "$TAG" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Acycle 3.1.1 + Harness 0.7.2 RC1" --notes-file migration/poc/ACCEPTANCE.zh-CN.md
+            gh release create "$TAG" --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "Acycle 3.1.1 + Harness 0.7.2 RC2" --notes-file migration/poc/ACCEPTANCE.zh-CN.md
           fi
           gh release upload "$TAG" dist/* --clobber
           gh release edit "$TAG" --draft=false --prerelease --latest=false
