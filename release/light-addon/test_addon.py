@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -16,7 +18,9 @@ from unittest.mock import patch
 def module(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     value = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(value)
+    # Fixtures replace same-sized version files within one timestamp tick.
+    # Match `python setup.py` and read source instead of stale timestamp pyc.
+    exec(compile(path.read_bytes(), str(path), 'exec'), value.__dict__)
     return value
 
 
@@ -73,7 +77,7 @@ class AddonTests(unittest.TestCase):
 
     def test_private_bundle_changes_only_metadata_and_preset(self):
         original = self.root / 'runtime/packages/dsh-acycle-0.7.2.tgz'
-        private = self.root / 'state/dsh-acycle-0.7.2-light.2.tgz'
+        private = self.root / 'state/dsh-acycle-0.7.2-light.3.tgz'
         with tarfile.open(original) as first, tarfile.open(private) as second:
             expected = {m.name: first.extractfile(m).read() for m in first if m.isfile()}
             actual = {m.name: second.extractfile(m).read() for m in second if m.isfile()}
@@ -113,6 +117,127 @@ class AddonTests(unittest.TestCase):
         replies = [json.loads(line) for line in result.stdout.splitlines()]
         self.assertIn('serverInfo', replies[0]['result'])
         self.assertEqual(len(replies[1]['result']['tools']), 23)
+
+    def bridge_call(self, name, arguments, timeout=15):
+        request = {'action': 'call', 'name': name, 'arguments': arguments,
+                   'workspace': self.settings['workspace']}
+        process = subprocess.run([str(self.root / 'bin/acycle-python'), '-m', 'acycle_deepseek.harness_bridge'],
+            input=json.dumps(request), text=True, capture_output=True, timeout=timeout)
+        self.assertNotIn('Traceback', process.stderr)
+        return process, json.loads(process.stdout)
+
+    def test_gui_bundled_example_roundtrip(self):
+        """Run the real installed bridge against a controlled desktop protocol peer."""
+        connection = self.root / 'state/connection.json'
+        previous = connection.read_bytes() if connection.exists() else None
+        source = self.root / 'runtime/menu/upstream/master/data/Examples/Example-LateTriassicNewarkDepthRank.txt'
+        requests, failures = [], []
+        with tempfile.TemporaryDirectory(dir=self.root / 'state') as temporary:
+            session = Path(temporary)
+            (session / 'session.json').write_text('{"protocol":1}')
+            connection.write_text(json.dumps({'protocol': 1, 'workspace': self.settings['workspace'], 'guiSession': str(session)}))
+            def reply():
+                try:
+                    deadline = time.monotonic() + 10
+                    while time.monotonic() < deadline:
+                        pending = list(session.glob('*.request.json'))
+                        if pending:
+                            request = pending[0]
+                            body = json.loads(request.read_text())
+                            requests.append(body)
+                            data = {'window_id': 'controlled-window', 'revision': 1}
+                            target = request.with_name(request.name.replace('.request.json', '.reply.json'))
+                            stage = target.with_suffix('.tmp')
+                            stage.write_text(json.dumps({'ok': True, 'json': json.dumps(data)}))
+                            stage.replace(target)
+                            return
+                        time.sleep(.02)
+                    failures.append('No GUI request arrived')
+                except Exception as error:
+                    failures.append(str(error))
+            worker = threading.Thread(target=reply, daemon=True)
+            worker.start()
+            try:
+                process, result = self.bridge_call('acycle_gui_open', {'feature': 'filter', 'input_path': str(source)})
+                worker.join(timeout=11)
+                self.assertFalse(failures)
+                self.assertEqual(process.returncode, 0, result)
+                destination = Path(requests[0]['arguments']['input_path'])
+                self.assertTrue(destination.is_relative_to(Path(self.settings['workspace'])))
+                self.assertEqual(destination.read_bytes(), source.read_bytes())
+                self.assertEqual(result['imported_example']['input_path'], str(destination))
+                self.assertTrue(result['imported_example']['byte_identical'])
+                self.assertEqual(result['window_id'], 'controlled-window')
+            finally:
+                worker.join(timeout=11)
+                if previous is None:
+                    connection.unlink(missing_ok=True)
+                else:
+                    connection.write_bytes(previous)
+
+    def test_gui_external_and_symlink_inputs_return_structured_errors(self):
+        with tempfile.TemporaryDirectory(dir=self.root) as temporary:
+            outside = Path(temporary) / 'external.txt'
+            outside.write_text('0 1\n1 2\n')
+            link = Path(self.settings['workspace']) / 'outside-link.txt'
+            link.symlink_to(outside)
+            try:
+                for source in (outside, link):
+                    process, result = self.bridge_call('acycle_gui_open', {'feature': 'filter', 'input_path': str(source)})
+                    self.assertEqual(process.returncode, 1)
+                    self.assertEqual(result['code'], 'ACYCLE_INPUT_OUTSIDE_WORKSPACE')
+                    self.assertFalse(result['retry_same_request'])
+                    self.assertIn('acycle_import_attachment', result['error'])
+                process, result = self.bridge_call('acycle_capabilities', {})
+                self.assertEqual(process.returncode, 0)
+                self.assertEqual(result['workspace'], self.settings['workspace'])
+            finally:
+                link.unlink(missing_ok=True)
+
+    def test_gui_disconnected_returns_actionable_error(self):
+        source = Path(self.settings['workspace']) / 'Newark_Demo/Example-LateTriassicNewarkDepthRank.txt'
+        process, result = self.bridge_call('acycle_gui_open', {'feature': 'filter', 'input_path': str(source)})
+        self.assertEqual(process.returncode, 1)
+        self.assertEqual(result['code'], 'ACYCLE_GUI_NOT_CONNECTED')
+        self.assertIn('Open-Acycle.command', result['error'])
+
+    def test_gui_import_preserves_modified_files_and_workspace_boundary(self):
+        source = self.root / 'runtime/menu/upstream/master/data/Examples/Example-LateTriassicNewarkDepthRank.txt'
+        args = {'feature': 'filter', 'input_path': str(source)}
+        changed, _ = self.bridge.gui_input(args, self.settings['workspace'], self.root)
+        destination = Path(changed['input_path'])
+        original = source.read_bytes()
+        try:
+            destination.write_bytes(b'user edited result')
+            with self.assertRaisesRegex(ValueError, 'not overwritten'):
+                self.bridge.gui_input(args, self.settings['workspace'], self.root)
+            self.assertEqual(destination.read_bytes(), b'user edited result')
+            source.write_bytes(original + b'edited')
+            with self.assertRaisesRegex(ValueError, 'differs from the release manifest'):
+                self.bridge.gui_input(args, self.settings['workspace'], self.root)
+        finally:
+            source.write_bytes(original)
+            destination.write_bytes(original)
+        with tempfile.TemporaryDirectory(dir=self.root) as temporary:
+            alternate = Path(temporary) / 'workspace'
+            alternate.mkdir()
+            (alternate / 'inputs').symlink_to(self.root / 'state', target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'must remain inside'):
+                self.bridge.gui_input(args, alternate, self.root)
+
+    def test_scientific_failure_keeps_run_record(self):
+        code = """import json,sys
+sys.path.insert(0,sys.argv[1])
+import addon_bridge
+from acycle_deepseek.tools import RunError
+record={'status':'failed','run_id':'fixture-run','error':'scientific failure','diagnostics':['fixture diagnostic']}
+print(json.dumps(addon_bridge.failure(RunError(record),{})))
+"""
+        process = subprocess.run([str(self.root / '.venv/bin/python'), '-I', '-c', code, str(self.root)],
+                                 check=True, text=True, capture_output=True)
+        result = json.loads(process.stdout)
+        self.assertEqual(result['run_id'], 'fixture-run')
+        self.assertEqual(result['diagnostics'], ['fixture diagnostic'])
 
     def fake_host(self, directory):
         app = directory / 'DeepSeek Harness.app'
@@ -179,21 +304,28 @@ class AddonTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, '现有 setup.py'):
                 update.verify(root, UPDATE)
 
-    def test_upgrade_from_light_1_preserves_paths(self):
+    def test_upgrade_from_previous_light_versions_preserves_paths(self):
         update = module('addon_updater_install', UPDATE / 'update.py')
         setup_file = self.root / 'setup.py'
         new_bytes = setup_file.read_bytes()
-        legacy_bytes = (Path(__file__).parent / 'fixtures/setup-light-1.py').read_bytes()
+        bridge_file = self.root / 'addon_bridge.py'
+        new_bridge = bridge_file.read_bytes()
+        legacy_bridge = (Path(__file__).parent / 'fixtures/addon-bridge-light-2.py').read_bytes()
         saved_settings = dict(self.setup.configured(self.root))
         real_run = subprocess.run
         try:
+          for version in (1, 2):
+            legacy_bytes = (Path(__file__).parent / f'fixtures/setup-light-{version}.py').read_bytes()
+            (self.root / 'state/setup.before-repair-3.py').unlink(missing_ok=True)
+            (self.root / 'state/addon_bridge.before-repair-3.py').unlink(missing_ok=True)
             with tempfile.TemporaryDirectory(dir=self.root) as folder:
                 args, app, profile, _ = self.fake_host(Path(folder))
                 setup_file.write_bytes(legacy_bytes)
+                bridge_file.write_bytes(legacy_bridge)
                 legacy = module('legacy_setup', setup_file)
                 with patch.object(self.setup.sys, 'platform', 'darwin'):
                     legacy.install(args, self.root)
-                    self.assertEqual(legacy.installed_package(profile)['version'], '0.7.2-light.1')
+                    self.assertEqual(legacy.installed_package(profile)['version'], f'0.7.2-light.{version}')
 
                     def dispatch(argv, *positional, **keyword):
                         # Keep the fixture's macOS platform in-process; the real
@@ -206,14 +338,17 @@ class AddonTests(unittest.TestCase):
 
                     with patch.object(subprocess, 'run', side_effect=dispatch):
                         update.update(self.root, args, UPDATE)
-                self.assertEqual(self.setup.installed_package(profile)['version'], '0.7.2-light.2')
+                self.assertEqual(self.setup.installed_package(profile)['version'], '0.7.2-light.3')
                 settings = self.setup.configured(self.root)
                 for key in ('root', 'matlab', 'workspace', 'python'):
                     self.assertEqual(settings[key], saved_settings[key])
-                self.assertEqual((self.root / 'state/setup.before-web.py').read_bytes(), legacy_bytes)
+                self.assertEqual((self.root / 'state/setup.before-repair-3.py').read_bytes(), legacy_bytes)
+                self.assertEqual((self.root / 'state/addon_bridge.before-repair-3.py').read_bytes(), legacy_bridge)
                 self.assertEqual(setup_file.read_bytes(), new_bytes)
+                self.assertEqual(bridge_file.read_bytes(), new_bridge)
         finally:
             setup_file.write_bytes(new_bytes)
+            bridge_file.write_bytes(new_bridge)
 
 
 if __name__ == '__main__':
@@ -221,5 +356,5 @@ if __name__ == '__main__':
     parser.add_argument('package', type=Path)
     args = parser.parse_args()
     PACKAGE = args.package.resolve()
-    UPDATE = PACKAGE.parent / 'Acycle_Harness_Newark_Web_Update_0.7.2-2'
+    UPDATE = PACKAGE.parent / 'Acycle_Harness_Repair_0.7.2-3'
     unittest.main(argv=[sys.argv[0]], verbosity=2)

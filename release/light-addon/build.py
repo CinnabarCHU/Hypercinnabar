@@ -7,9 +7,9 @@ import shutil
 import zipfile
 
 SOURCE_SHA = 'dcf506d3f4f327f82ecaaac59bd39a43d24e0f29fe60570eb9e5f1e2acfc1a66'
-NAME = 'Acycle_Harness_Light_0.7.2-2'
+NAME = 'Acycle_Harness_Light_0.7.2-3'
 DEMO_NAME = 'Newark_Demo_for_Acycle_0.7.2'
-UPDATE_NAME = 'Acycle_Harness_Newark_Web_Update_0.7.2-2'
+UPDATE_NAME = 'Acycle_Harness_Repair_0.7.2-3'
 DATA_NAME = 'Example-LateTriassicNewarkDepthRank.txt'
 HERE = Path(__file__).resolve().parent
 
@@ -80,11 +80,16 @@ def build(source, output):
     shutil.copytree(HERE / 'update', update, ignore=shutil.ignore_patterns('__pycache__'))
     (update / 'payload').mkdir(exist_ok=True)
     shutil.copyfile(folder / 'setup.py', update / 'payload/setup.py')
+    shutil.copyfile(folder / 'addon_bridge.py', update / 'payload/addon_bridge.py')
     shutil.copytree(demo, update / 'Newark_Demo')
-    update_manifest = {'format': 1, 'target_version': '0.7.2-light.2',
+    update_manifest = {'format': 2, 'target_version': '0.7.2-light.3',
         'accepted_setup_sha256': ['d76c37e67c8edcecf984a96480edfbf8e7efab886a4b45e090ef2a92f894e7f3',
+                                  '766ef8919c339233f7472917cca0e62b526e57878314264c67be06845fef6b0f',
                                   digest((folder / 'setup.py').read_bytes())],
-        'new_setup_sha256': digest((folder / 'setup.py').read_bytes())}
+        'new_setup_sha256': digest((folder / 'setup.py').read_bytes()),
+        'accepted_bridge_sha256': ['61dd125087333e4bbecae847b5b87fe2e268a17a21db65288db3097e8c4f9869',
+                                   digest((folder / 'addon_bridge.py').read_bytes())],
+        'new_bridge_sha256': digest((folder / 'addon_bridge.py').read_bytes())}
     (update / 'UPDATE.json').write_text(json.dumps(update_manifest, indent=2) + '\n')
     with zipfile.ZipFile(output / (UPDATE_NAME + '.zip'), 'w') as archive:
         for item in sorted(update.rglob('*')):

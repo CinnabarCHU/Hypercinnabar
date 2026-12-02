@@ -19,7 +19,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 PACKAGE = 'dsh-acycle'
-PACKAGE_VERSION = '0.7.2-light.2'
+PACKAGE_VERSION = '0.7.2-light.3'
 SUPPORTED = ('0.2.1-rc.3', '0.2.2-rc.5')
 
 

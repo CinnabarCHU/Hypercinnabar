@@ -29,7 +29,7 @@ def main():
     run([sys.executable, HERE / 'test_addon.py', folder])
     run([sys.executable, '-I', folder / 'setup.py', 'prepare', '--matlab', shutil.which('true')])
     plugin = output / 'validation-plugin'
-    with tarfile.open(folder / 'state/dsh-acycle-0.7.2-light.2.tgz') as archive:
+    with tarfile.open(folder / 'state/dsh-acycle-0.7.2-light.3.tgz') as archive:
         for member in archive:
             if member.isfile():
                 relative = Path(member.name).relative_to('package')
@@ -53,8 +53,9 @@ def main():
               'ci_url': f'https://github.com/CinnabarCHU/Hypercinnabar/actions/runs/{run_id}' if run_id else None,
               'platform': platform.platform(), 'python': platform.python_version(),
               'archive_sha256': manifest['sha256'], 'source_files_checked': manifest['file_count'],
-              'installer_tests_passed': 10,
+              'installer_tests_passed': 15,
               'installer_test_note': 'Install/remove tests use a simulated CLI and an isolated profile, not the official Desktop App.',
+              'gui_example_roundtrip': 'Controlled desktop protocol peer; original input bytes preserved. Real MATLAB GUI not tested.',
               'official_native_executor_receipts': receipts,
               'new_matlab_execution': False, 'new_model_api_execution': False,
               'official_desktop_app_execution': False,

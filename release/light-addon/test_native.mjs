@@ -47,7 +47,7 @@ try {
   const schemas = ctx.tools.schemas()
   assert.equal(schemas.length, 26)
   for (const name of ['acycle_import_attachment', 'web_search', 'web_fetch']) assert.ok(schemas.some(s => s.name === name))
-  async function call(name, args) {
+  async function call(name, args, expectError = false) {
     const signal = new AbortController().signal
     const toolSet = version === '0.2.1-rc.3' ? undefined : await ctx.tools.resolve({
       modelSelection: {provider: 'fixture-search', model: 'fixture'}, signal})
@@ -58,11 +58,18 @@ try {
         : {calls: [{type: 'tool-call', id: name + '-test', name, arguments: JSON.stringify(args)}], signal, toolSet})
     } finally { toolSet?.dispose() }
     const result = version === '0.2.1-rc.3' ? outcome : outcome.results[0].result
-    assert.equal(result.isError, false, JSON.stringify(result))
+    assert.equal(result.isError, expectError, JSON.stringify(result))
     return result
   }
   const result = await call('acycle_menu_catalog', {query: 'swa'})
   assert.match(JSON.stringify(result.value).toLowerCase(), /swa/)
+  const external = join(folder, 'state', 'external-input.txt')
+  await writeFile(external, '0 1\n1 2\n')
+  const invalid = await call('acycle_gui_open', {feature: 'filter', input_path: external}, true)
+  assert.match(JSON.stringify(invalid), /ACYCLE_INPUT_OUTSIDE_WORKSPACE/)
+  assert.doesNotMatch(JSON.stringify(invalid), /Traceback/)
+  const capabilities = await call('acycle_capabilities', {})
+  assert.match(JSON.stringify(capabilities), /desktop_connected/)
   await call('web_search', {queries: ['Newark routing test']})
   assert.deepEqual(searched, ['Newark routing test'])
   let publicFetch = false
@@ -74,6 +81,7 @@ try {
   const report = {status: 'passed', official_tools_version: version, native_tools: 24,
     total_preset_tools: 26, web_search_routing: 'controlled-provider-passed',
     public_http_fetch: publicFetch, paid_search_or_credentials_tested: false,
+    structured_gui_failure_and_recovery: true,
     catalog_query: 'swa', matlab_executed: false, model_api_executed: false, desktop_app_tested: false}
   await writeFile(reportArg, JSON.stringify(report, null, 2) + '\n')
   console.log(JSON.stringify(report))

@@ -1,4 +1,4 @@
-# Acycle Harness 轻量接入包 0.7.2-2
+# Acycle Harness 轻量接入包 0.7.2-3
 
 适用于已有官方 DeepSeek Harness.app、希望接入 Acycle 3.1.1 的 macOS 用户。计算代码和 Python wheel 来自已发布的 0.7.2 RC2；这是新的接入包装，不是 Acycle 算法升级。默认面向你已有的 Apple Silicon Mac + MATLAB R2024a。
 
@@ -75,7 +75,7 @@ python3 -I setup.py install --app "/Applications/DeepSeek Harness.app" \
 python3 -I setup.py prepare --matlab "/Applications/MATLAB_R2024a.app/bin/matlab"
 ```
 
-这会生成 `state/dsh-acycle-0.7.2-light.2.tgz`。支持的宿主也可在插件管理界面安装此文件。它的 bundle 已带本机路径，**无需手动合并 YAML**。若已有另一份 `dsh-acycle` 或旧的 Acycle 用户 patch，自动安装会停止，避免替换你的原配置。
+这会生成 `state/dsh-acycle-0.7.2-light.3.tgz`。支持的宿主也可在插件管理界面安装此文件。它的 bundle 已带本机路径，**无需手动合并 YAML**。若已有另一份 `dsh-acycle` 或旧的 Acycle 用户 patch，自动安装会停止，避免替换你的原配置。
 
 `state/mcp-server.json` 是等价的 stdio MCP 接入片段，供支持这种配置格式的客户端手动使用；它不是任意版本官方 Harness 的一键适配替代。Acycle 原生插件有 24 个工具（含附件导入），预设另外提供官方 web_search / web_fetch 两个工具，MCP/独立桥接有 23 个（不含宿主附件导入）。GUI 未开启时相关工具仍可发现，但调用会提示连接未就绪。
 
@@ -100,6 +100,14 @@ python3 -I setup.py prepare --matlab "/Applications/MATLAB_R2024a.app/bin/matlab
 
 `DISTRIBUTION.json` 和 `payload.zip/manifest.json` 保存来源、校验和、保留文件与省略清单。打包验收和原始 MATLAB 数值验收属于不同记录；`Check.command` 不声称跑过 MATLAB 或真实模型 API。本机生成的 `state/` 包含绝对路径，应留在本机，不要作为通用安装包再次发布。
 
-## 从 0.7.2-1 更新
+## 从 0.7.2-1 / 0.7.2-2 更新
 
-已有安装可只下载 `Acycle_Harness_Newark_Web_Update_0.7.2-2.zip` 小补丁，退出官方 App 后双击其中 `Update-Web.command`，选原轻量包目录。无需重新下载完整 35 MB 包。补丁保留原有路径并复制 Newark 试验资料。
+已有安装可只下载 `Acycle_Harness_Repair_0.7.2-3.zip` 小补丁，退出官方 App 后双击其中 `Repair.command`，选原轻量包目录。无需重新下载完整 35 MB 包。补丁保留原有路径并复制 Newark 试验资料。
+
+## GUI 示例路径与桥接错误修复
+
+0.7.2-3 修复从 `runtime/.../data/Examples/` 直接打开滤波窗口时的工作目录冲突。GUI 打开自带示例前先核对发行清单，再原样复制到研究目录的 `inputs/bundled-examples/<sha256>/`，并在返回值中记录来源、目标和校验值。其他目录的文件请拖入会话，再使用 `acycle_import_attachment` 返回的路径。
+
+参数、输入路径和桌面连接错误现在返回简短结构化诊断；科学计算失败仍保留 run_id 和原始诊断。`acycle_capabilities` 返回当前 Acycle 研究目录及桌面连接文件状态。这个状态不代替真实 MATLAB 窗口响应检查；GUI 操作前可调用 `acycle_gui_inspect`。
+
+累积修复补丁同时适用于 0.7.2-1 和 0.7.2-2，无需依次安装。测试包含受控桌面协议往返，不代表已在用户机器上打开真实 MATLAB 滤波窗口。

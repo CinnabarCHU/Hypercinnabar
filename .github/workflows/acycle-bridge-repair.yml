@@ -1,0 +1,38 @@
+name: Validate and publish Acycle bridge repair
+on:
+  push:
+    branches: [maintenance/acycle-bridge-repair-20261202]
+    paths:
+      - release/light-addon/**
+      - .github/workflows/acycle-bridge-repair.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-and-publish:
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download the immutable source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download acycle-3.1.1-harness-v0.7.2-rc.2 --repo CinnabarCHU/Hypercinnabar --pattern Acycle_3.1.1_Harness_0.7.2.zip --dir input
+      - name: Verify bridge repair and both supported Harness executors
+        env:
+          ACYCLE_TEST_PUBLIC_FETCH: '1'
+        run: python release/light-addon/ci.py --source input/Acycle_3.1.1_Harness_0.7.2.zip --output output/light-addon
+      - name: Publish cumulative repair and revised light package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python release/light-addon/publish.py output/light-addon

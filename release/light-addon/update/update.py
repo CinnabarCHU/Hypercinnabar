@@ -1,4 +1,4 @@
-"""Add official web tools and the Newark demo to a known light installation."""
+"""Repair GUI example input and bridge errors, retaining web tools and Newark data."""
 import argparse
 import hashlib
 import importlib.util
@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 def load(path):
     spec = importlib.util.spec_from_file_location('acycle_light_setup', path)
     value = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(value)
+    exec(compile(path.read_bytes(), str(path), 'exec'), value.__dict__)
     return value
 
 
@@ -27,6 +27,12 @@ def verify(root, patch_root=HERE):
         raise ValueError('现有 setup.py 不是已验证的版本，保留它不作覆盖。')
     if sha(new) != manifest['new_setup_sha256']:
         raise ValueError('补丁校验失败，请重新下载。')
+    bridge = (root / 'addon_bridge.py').read_bytes()
+    new_bridge = (patch_root / 'payload/addon_bridge.py').read_bytes()
+    if sha(bridge) not in manifest['accepted_bridge_sha256']:
+        raise ValueError('现有 addon_bridge.py 被修改，保留它不作覆盖。')
+    if sha(new_bridge) != manifest['new_bridge_sha256']:
+        raise ValueError('桥接补丁校验失败，请重新下载。')
     return old, new
 
 
@@ -44,9 +50,12 @@ def update(root, args, patch_root=HERE):
     for source, destination in destinations:
         if destination.exists() and destination.read_bytes() != source.read_bytes():
             raise ValueError('已有不同的 Newark 文件，保留不覆盖：' + str(destination))
-    backup = root / 'state/setup.before-web.py'
+    backup = root / 'state/setup.before-repair-3.py'
     if not backup.exists():
         backup.write_bytes(old)
+    bridge_backup = root / 'state/addon_bridge.before-repair-3.py'
+    if not bridge_backup.exists():
+        bridge_backup.write_bytes((root / 'addon_bridge.py').read_bytes())
     for source, destination in destinations:
         destination.parent.mkdir(parents=True, exist_ok=True)
         if not destination.exists():
@@ -54,6 +63,9 @@ def update(root, args, patch_root=HERE):
     temporary = root / 'state/setup.web.tmp'
     temporary.write_bytes(new)
     temporary.replace(root / 'setup.py')
+    bridge_temporary = root / 'state/addon_bridge.repair.tmp'
+    bridge_temporary.write_bytes((patch_root / 'payload/addon_bridge.py').read_bytes())
+    bridge_temporary.replace(root / 'addon_bridge.py')
     # Reuse the original app/Python/MATLAB/workspace choices and official installer.
     command = [settings['python'], '-I', str(root / 'setup.py'), 'install',
                '--app', settings['app'], '--dsh-home', settings['dsh_home'],

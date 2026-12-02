@@ -24,11 +24,12 @@ def main(output):
         obj = json.loads(gh('api', f'repos/{REPO}/git/tags/{obj["sha"]}'))['object']
     assert obj['type'] == 'commit' and obj['sha'] == PIN
     report = json.loads((output / (NAME + '.verification.json')).read_text())
-    assert report['status'] == 'passed' and report['installer_tests_passed'] == 10
+    assert report['status'] == 'passed' and report['installer_tests_passed'] == 15
     assert len(report['official_native_executor_receipts']) == 2
     assert all(r['status'] == 'passed' and r['total_preset_tools'] == 26
                and r['public_http_fetch']
                and r['web_search_routing'] == 'controlled-provider-passed'
+               and r['structured_gui_failure_and_recovery']
                for r in report['official_native_executor_receipts'])
     original = {a['name']: (a['id'], a['digest'], a['size']) for a in release['assets']}
     files = [output / (NAME + suffix) for suffix in ('.zip', '.manifest.json', '.verification.json', '.README.zh-CN.md', '.sha256')]
@@ -42,18 +43,18 @@ def main(output):
             assert original[path.name][1] == digest, 'Refusing to replace different existing asset: ' + path.name
         else:
             subprocess.run(['gh', 'release', 'upload', TAG, str(path), '--repo', REPO], check=True)
-    marker = '<!-- acycle-light-addon-0.7.2-2-newark-web -->'
+    marker = '<!-- acycle-light-addon-0.7.2-3-bridge-repair -->'
     current = json.loads(gh('api', f'repos/{REPO}/releases/tags/{TAG}'))
     if marker not in (current['body'] or ''):
         base = f'https://github.com/{REPO}/releases/download/{TAG}/{NAME}'
         size = files[0].stat().st_size / 1_000_000
         notes = (current['body'] or '').rstrip() + '\n\n' + marker + '\n\n'
         download = f'https://github.com/{REPO}/releases/download/{TAG}'
-        notes += '## 2026-12-02 轻量接入修订 0.7.2-2：网页工具与 Newark 数据\n\n'
-        notes += f'新安装：[完整轻量 ZIP]({base}.zip)（约 {size:.1f} MB）。已有 0.7.2-1：[下载小补丁]({download}/{UPDATE_NAME}.zip)，完全退出官方 App 后运行 `Update-Web.command`，选择原轻量包根目录。\n\n'
+        notes += '## 2026-12-02 轻量接入修订 0.7.2-3：GUI 示例路径与错误处理\n\n'
+        notes += f'新安装：[完整轻量 ZIP]({base}.zip)（约 {size:.1f} MB）。已有 0.7.2-1 或 0.7.2-2：[下载累积修复补丁]({download}/{UPDATE_NAME}.zip)，完全退出官方 App 后运行 `Repair.command`，选择原轻量包根目录。无需先安装上一补丁。\n\n'
         notes += f'只取数据：[Newark 试验包]({download}/{DEMO_NAME}.zip) · [原始 TXT]({download}/{DATA_NAME})。数据字节不变，附列定义、完整演示方案、提示词、来源和单独标明的历史结果参照。\n\n'
-        notes += '修复 Acycle MATLAB 预设遗漏官方 `web_search` / `web_fetch` 的问题，沿用宿主已有的提供方和凭据设置。更新后新建 Acycle MATLAB 会话；旧会话可能保留原工具集合。聊天模型能回复不等于搜索提供方已经鉴权。Python、MATLAB、研究目录和已有计算结果继续复用。\n\n'
-        notes += f'[配置指南]({base}.README.zh-CN.md) · [本轮验证]({base}.verification.json)。macOS 上通过安装/卸载/升级保护测试、两个官方版本的 26 工具组合检查、受控搜索路由与真实公共网页抓取。没有测试付费搜索凭据、官方 App UI 或新增 MATLAB 数值结果。\n\n'
+        notes += '修复 GUI 工具直接读取 runtime 中自带示例时的工作目录冲突：核验原始文件后按原字节复制进研究目录，再打开 GUI。其他外部路径仍要求附件导入。参数、路径和连接错误返回可操作的结构化诊断，保留科学计算失败的 run_id；capabilities 显示配置的研究目录和桌面连接状态。保留前一版的官方网页工具与 Newark 试验包。更新后新建 Acycle MATLAB 会话；Python、MATLAB、研究目录和已有结果继续复用。\n\n'
+        notes += f'[配置指南]({base}.README.zh-CN.md) · [本轮验证]({base}.verification.json)。macOS / Python 3.13 上通过 15 项安装与桥接测试、旧两版本累积升级、受控桌面协议示例打开、两个官方工具执行器的错误与恢复测试、受控搜索路由和真实公开网页抓取。没有测试付费搜索凭据、真实 MATLAB GUI 打开或新增 MATLAB 数值结果。\n\n'
         notes += '**支持的 Harness 版本仍为 0.2.1-rc.3 / 0.2.2-rc.5；0.2.3 系列尚未适配。Ventura 13.2.1 整机验收仍未完成。** 旧包、旧校验和和 RC2 源码标签保留。\n'
         path = output / 'release-notes.md'
         path.write_text(notes)
