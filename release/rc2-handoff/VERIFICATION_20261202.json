@@ -1,0 +1,49 @@
+{
+  "source_commit": "ea52d064b83b3438d40a7647a25395472ec8861c",
+  "checked_on": "2026-12-02",
+  "archives": {
+    "Acceptance_3.1.1_0.7.2.zip": {
+      "bytes": 165266,
+      "sha256": "acd5d53865028d972e7fb3c7209d48c47e75fc8d70867273669bd6de94a02018",
+      "zip_crc": "passed",
+      "entry_count": 32,
+      "source_manifests_verified": 0
+    },
+    "Acycle_3.1.1_Harness_0.7.2.zip": {
+      "bytes": 323482068,
+      "sha256": "dcf506d3f4f327f82ecaaac59bd39a43d24e0f29fe60570eb9e5f1e2acfc1a66",
+      "zip_crc": "passed",
+      "entry_count": 4106,
+      "source_manifests_verified": 1,
+      "package_files": [
+        "Acycle_3.1.1_Harness_0.7.2/LOCAL_TEST_MANIFEST.json",
+        "Acycle_3.1.1_Harness_0.7.2/SHA256SUMS.txt",
+        "Acycle_3.1.1_Harness_0.7.2/packages/acycle_deepseek-0.7.2-py3-none-any.whl",
+        "Acycle_3.1.1_Harness_0.7.2/packages/dsh-acycle-0.7.2.tgz"
+      ]
+    },
+    "Acycle_3.1.1_Harness_0.7.2_macOS_arm64.zip": {
+      "bytes": 910910179,
+      "sha256": "c66bf2d3bfbf8221a27eb6200fd7e093a0578170ecbc70d625b32100dd77309b",
+      "zip_crc": "passed",
+      "entry_count": 116224,
+      "source_manifests_verified": 1,
+      "minimum_macos": "13.5",
+      "state_clean": true
+    }
+  },
+  "mcp_smoke": {
+    "installed_wheel": "acycle_deepseek-0.7.2-py3-none-any.whl",
+    "status": "passed",
+    "tools": 19,
+    "numerical_matlab_run": false,
+    "checked_methods": [
+      "initialize",
+      "tools/list",
+      "tools/call"
+    ]
+  },
+  "matlab_rerun_this_review": false,
+  "original_matlab_acceptance": "https://github.com/CinnabarCHU/Hypercinnabar/actions/runs/46697715006",
+  "original_software_assets_unchanged": true
+}

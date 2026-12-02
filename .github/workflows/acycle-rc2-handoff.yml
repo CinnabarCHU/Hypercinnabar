@@ -1,0 +1,24 @@
+name: Publish verified Acycle RC2 handoff
+on:
+  push:
+    branches: [maintenance/acycle-rc2-handoff-20261202]
+    paths:
+      - release/rc2-handoff/**
+      - .github/workflows/acycle-rc2-handoff.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  handoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify release identity and publish supporting documents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/rc2-handoff/publish.py
