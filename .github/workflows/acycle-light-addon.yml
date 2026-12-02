@@ -1,0 +1,36 @@
+name: Build and publish Acycle light add-on
+on:
+  push:
+    branches: [maintenance/acycle-light-addon-20261202]
+    paths:
+      - release/light-addon/**
+      - .github/workflows/acycle-light-addon.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-and-publish:
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download the immutable source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download acycle-3.1.1-harness-v0.7.2-rc.2 --repo CinnabarCHU/Hypercinnabar --pattern Acycle_3.1.1_Harness_0.7.2.zip --dir input
+      - name: Build and validate on macOS
+        run: python release/light-addon/ci.py --source input/Acycle_3.1.1_Harness_0.7.2.zip --output output/light-addon
+      - name: Publish new companion assets without replacing the original RC2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python release/light-addon/publish.py output/light-addon
