@@ -19,7 +19,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 PACKAGE = 'dsh-acycle'
-PACKAGE_VERSION = '0.7.2-light.1'
+PACKAGE_VERSION = '0.7.2-light.2'
 SUPPORTED = ('0.2.1-rc.3', '0.2.2-rc.5')
 
 
@@ -134,6 +134,8 @@ def package_bundle(settings, root=ROOT):
             {'id': 'acycle-file-reader', 'name': '@deepseek-ai/dsh-tool-fs',
              'config': {'read': True, 'readImage': True, 'write': False, 'edit': False}},
             {'id': 'acycle-present', 'name': '@deepseek-ai/dsh-tool-present'},
+            {'id': 'acycle-web', 'name': '@deepseek-ai/dsh-tool-web',
+             'config': {'search': True, 'fetch': True, 'searchTimeoutMs': 60000}},
             {'id': 'acycle-ask-user', 'name': '@deepseek-ai/dsh-tool-ask-user'}]}}
     source = root / 'runtime/packages/dsh-acycle-0.7.2.tgz'
     target = root / ('state/dsh-acycle-' + PACKAGE_VERSION + '.tgz')
@@ -190,6 +192,7 @@ def prepare(args, root=ROOT):
         for sample in (root / 'runtime/study').iterdir():
             if sample.is_file():
                 shutil.copyfile(sample, workspace / sample.name)
+    copy_newark(root / 'Newark_Demo', workspace / 'Newark_Demo')
     settings = {**old, 'root': str(root), 'workspace': str(workspace), 'matlab': str(matlab),
                 'python': str(root / '.venv/bin/python')}
     write_json(previous, settings)
@@ -201,6 +204,19 @@ def prepare(args, root=ROOT):
     package_bundle(settings, root)
     print('本地准备完成。Python 包离线安装在 ' + str(root / '.venv'))
     return settings
+
+
+def copy_newark(source, destination):
+    if not source.is_dir():
+        return
+    files = [(p, destination / p.relative_to(source)) for p in source.rglob('*') if p.is_file()]
+    for original, target in files:
+        if target.exists() and (not target.is_file() or target.read_bytes() != original.read_bytes()):
+            raise ValueError('保留已有 Newark 文件，请换一个目录或先备份：' + str(target))
+    for original, target in files:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            shutil.copyfile(original, target)
 
 
 def host(args, settings, root=ROOT, require_supported=True):
@@ -275,6 +291,7 @@ def install(args, root=ROOT):
     write_json(root / 'state/install-receipt.json', {'package': PACKAGE, 'version': PACKAGE_VERSION,
                'profile': str(profile), 'root': str(root), 'harness_version': settings['harness_version']})
     print('接入完成。重新打开官方 Harness，选择 Acycle MATLAB。')
+    print('请新建会话以加载网页搜索和抓取工具；搜索鉴权沿用官方 App 设置。')
     print('要操作图形界面，请再双击 Open-Acycle.command。批处理可直接使用本机 MATLAB。')
 
 
@@ -304,6 +321,7 @@ def check(root=ROOT):
         raise ValueError('Unexpected bridge tool schemas: ' + str(names))
     report = {'status': 'passed', 'source_files': len(manifest['files']),
               'bridge_tools': len(names), 'native_attachment_tool_adds': 1,
+              'preset_web_tools_adds': 2,
               'python': settings['python'], 'matlab_executable_exists': Path(settings['matlab']).is_file(),
               'matlab_execution_tested': False, 'model_api_tested': False}
     write_json(root / 'state/check.json', report)

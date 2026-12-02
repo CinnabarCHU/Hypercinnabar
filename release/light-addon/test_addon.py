@@ -73,7 +73,7 @@ class AddonTests(unittest.TestCase):
 
     def test_private_bundle_changes_only_metadata_and_preset(self):
         original = self.root / 'runtime/packages/dsh-acycle-0.7.2.tgz'
-        private = self.root / 'state/dsh-acycle-0.7.2-light.1.tgz'
+        private = self.root / 'state/dsh-acycle-0.7.2-light.2.tgz'
         with tarfile.open(original) as first, tarfile.open(private) as second:
             expected = {m.name: first.extractfile(m).read() for m in first if m.isfile()}
             actual = {m.name: second.extractfile(m).read() for m in second if m.isfile()}
@@ -84,6 +84,10 @@ class AddonTests(unittest.TestCase):
         preset = json.loads(actual['package/cordis.patch.yml'])[0]['insert'][0]
         self.assertEqual(preset['config']['plugins'][0]['config']['python'], str(self.root / 'bin/acycle-python'))
         self.assertEqual(json.loads(actual['package/package.json'])['engines']['dsh'], '0.2.1-rc.3 || 0.2.2-rc.5')
+        web = [p for p in preset['config']['plugins'] if p['name'] == '@deepseek-ai/dsh-tool-web']
+        self.assertEqual(len(web), 1)
+        self.assertEqual(web[0]['config'], {'search': True, 'fetch': True, 'searchTimeoutMs': 60000})
+        self.assertTrue((Path(self.settings['workspace']) / 'Newark_Demo/Example-LateTriassicNewarkDepthRank.txt').is_file())
 
     def test_gui_connection_refresh_and_stale_session(self):
         connection = self.root / 'state/connection.json'
@@ -166,10 +170,56 @@ class AddonTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.setup.relative_path(name)
 
+    def test_update_rejects_a_locally_modified_installer(self):
+        update = module('addon_updater_verify', UPDATE / 'update.py')
+        update.verify(self.root, UPDATE)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'setup.py').write_text('# locally modified\n')
+            with self.assertRaisesRegex(ValueError, '现有 setup.py'):
+                update.verify(root, UPDATE)
+
+    def test_upgrade_from_light_1_preserves_paths(self):
+        update = module('addon_updater_install', UPDATE / 'update.py')
+        setup_file = self.root / 'setup.py'
+        new_bytes = setup_file.read_bytes()
+        legacy_bytes = (Path(__file__).parent / 'fixtures/setup-light-1.py').read_bytes()
+        saved_settings = dict(self.setup.configured(self.root))
+        real_run = subprocess.run
+        try:
+            with tempfile.TemporaryDirectory(dir=self.root) as folder:
+                args, app, profile, _ = self.fake_host(Path(folder))
+                setup_file.write_bytes(legacy_bytes)
+                legacy = module('legacy_setup', setup_file)
+                with patch.object(self.setup.sys, 'platform', 'darwin'):
+                    legacy.install(args, self.root)
+                    self.assertEqual(legacy.installed_package(profile)['version'], '0.7.2-light.1')
+
+                    def dispatch(argv, *positional, **keyword):
+                        # Keep the fixture's macOS platform in-process; the real
+                        # official-command boundary is exercised by the fake CLI.
+                        if len(argv) > 3 and str(argv[2]) == str(setup_file):
+                            upgraded = module('upgraded_setup', setup_file)
+                            upgraded.install(args, self.root)
+                            return subprocess.CompletedProcess(argv, 0)
+                        return real_run(argv, *positional, **keyword)
+
+                    with patch.object(subprocess, 'run', side_effect=dispatch):
+                        update.update(self.root, args, UPDATE)
+                self.assertEqual(self.setup.installed_package(profile)['version'], '0.7.2-light.2')
+                settings = self.setup.configured(self.root)
+                for key in ('root', 'matlab', 'workspace', 'python'):
+                    self.assertEqual(settings[key], saved_settings[key])
+                self.assertEqual((self.root / 'state/setup.before-web.py').read_bytes(), legacy_bytes)
+                self.assertEqual(setup_file.read_bytes(), new_bytes)
+        finally:
+            setup_file.write_bytes(new_bytes)
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('package', type=Path)
     args = parser.parse_args()
     PACKAGE = args.package.resolve()
+    UPDATE = PACKAGE.parent / 'Acycle_Harness_Newark_Web_Update_0.7.2-2'
     unittest.main(argv=[sys.argv[0]], verbosity=2)

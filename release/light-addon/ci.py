@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tarfile
 
-from build import NAME, build
+from build import NAME, UPDATE_NAME, DEMO_NAME, DATA_NAME, build
 
 HERE = Path(__file__).resolve().parent
 
@@ -29,7 +29,7 @@ def main():
     run([sys.executable, HERE / 'test_addon.py', folder])
     run([sys.executable, '-I', folder / 'setup.py', 'prepare', '--matlab', shutil.which('true')])
     plugin = output / 'validation-plugin'
-    with tarfile.open(folder / 'state/dsh-acycle-0.7.2-light.1.tgz') as archive:
+    with tarfile.open(folder / 'state/dsh-acycle-0.7.2-light.2.tgz') as archive:
         for member in archive:
             if member.isfile():
                 relative = Path(member.name).relative_to('package')
@@ -53,12 +53,17 @@ def main():
               'ci_url': f'https://github.com/CinnabarCHU/Hypercinnabar/actions/runs/{run_id}' if run_id else None,
               'platform': platform.platform(), 'python': platform.python_version(),
               'archive_sha256': manifest['sha256'], 'source_files_checked': manifest['file_count'],
-              'installer_tests_passed': 8,
+              'installer_tests_passed': 10,
               'installer_test_note': 'Install/remove tests use a simulated CLI and an isolated profile, not the official Desktop App.',
               'official_native_executor_receipts': receipts,
               'new_matlab_execution': False, 'new_model_api_execution': False,
               'official_desktop_app_execution': False,
               'ventura_13_2_1_verified': False}
+    report['newark_raw_sha256'] = hashlib.sha256((output / DATA_NAME).read_bytes()).hexdigest()
+    report['companion_archives'] = {name + '.zip': {
+        'bytes': (output / (name + '.zip')).stat().st_size,
+        'sha256': hashlib.sha256((output / (name + '.zip')).read_bytes()).hexdigest()}
+        for name in (UPDATE_NAME, DEMO_NAME)}
     (output / (NAME + '.verification.json')).write_text(json.dumps(report, indent=2) + '\n')
     shutil.copyfile(output / 'LIGHT_PACKAGE_MANIFEST.json', output / (NAME + '.manifest.json'))
     shutil.copyfile(folder / 'README.zh-CN.md', output / (NAME + '.README.zh-CN.md'))

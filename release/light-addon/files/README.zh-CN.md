@@ -1,4 +1,4 @@
-# Acycle Harness 轻量接入包 0.7.2-1
+# Acycle Harness 轻量接入包 0.7.2-2
 
 适用于已有官方 DeepSeek Harness.app、希望接入 Acycle 3.1.1 的 macOS 用户。计算代码和 Python wheel 来自已发布的 0.7.2 RC2；这是新的接入包装，不是 Acycle 算法升级。默认面向你已有的 Apple Silicon Mac + MATLAB R2024a。
 
@@ -16,7 +16,7 @@
 1. 将整个文件夹放到长期保留的位置，例如 `~/Applications/Acycle-Harness-Light/`，不要放进官方 `.app` 内部。配置后不要直接移动文件夹；要搬家，先卸载接入，再到新目录重新安装。
 2. 确认 Python 可用。打开终端运行 `python3 --version`；若版本不合适，按下文准备。先启动过一次官方 Harness，然后用 **Cmd+Q 完全退出**。仅关闭窗口不等于退出。
 3. 双击 **Install.command**。安装器让你确认官方 App 和 MATLAB 路径，创建包内 `.venv`，从随包 wheel 离线安装 Python 桥接，生成本机专用插件包，然后用官方 App 内置命令安装它。无需填 API key。官方插件管理步骤由其包管理器执行，首次可能联网或使用它自己的缓存；这不等于全流程保证离线。
-4. 重新打开官方 Harness，选择 **Acycle MATLAB** agent，继续使用你原来的模型设置。双击 **Open-Acycle.command** 打开独立 MATLAB 窗口，GUI 工具会自动跟随这个窗口；关闭后再次用此入口打开，无需重填临时会话路径。
+4. 重新打开官方 Harness，选择 **Acycle MATLAB** agent，继续使用你原来的模型设置。此修订补上网页搜索与抓取工具，沿用官方 App 的提供方和凭据；更新后须新建会话。双击 **Open-Acycle.command** 打开独立 MATLAB 窗口，GUI 工具会自动跟随这个窗口；关闭后再次用此入口打开，无需重填临时会话路径。
 5. 双击 **Check.command** 核对计算文件和 Python 工具注册。然后让 Harness 只查询 Acycle 工具/菜单目录，确认能发现工具；需要数值验收时，再选定具有明确单位和参数的例子运行。
 
 首次运行若 macOS 拦住 `.command`，先核对本包来源和校验和，再按 macOS 提示使用“右键→打开”或系统设置中的单次允许。不要关闭 Gatekeeper 或批量取消整个系统的安全属性。
@@ -59,7 +59,7 @@ Finder 的 PATH 可能与终端不同。入口会寻找常见路径；仍未找�
 
 ## 配置、工作目录与手动入口
 
-默认工作目录是接入包中的 `workspace/`，初次创建时放入两个合成曲线和一个图像。曲线坐标单位为 **m**，频率相应为 **cycles/m**；用于检查功能，不代表真实地质数据。可通过 `--workspace "/实际/项目目录"` 显式改用其他目录；不会覆盖已有文件。
+默认工作目录是接入包中的 `workspace/`，初次创建时放入两个合成曲线和一个图像，并将真实 Newark 数据及试验说明放入 `Newark_Demo/`。曲线坐标单位为 **m**，频率相应为 **cycles/m**；用于检查功能，不代表真实地质数据。可通过 `--workspace "/实际/项目目录"` 显式改用其他目录；不会覆盖已有文件。
 
 若官方 App 使用自定义 `DSH_HOME`，请明确提供同一个目录：
 
@@ -75,9 +75,9 @@ python3 -I setup.py install --app "/Applications/DeepSeek Harness.app" \
 python3 -I setup.py prepare --matlab "/Applications/MATLAB_R2024a.app/bin/matlab"
 ```
 
-这会生成 `state/dsh-acycle-0.7.2-light.1.tgz`。支持的宿主也可在插件管理界面安装此文件。它的 bundle 已带本机路径，**无需手动合并 YAML**。若已有另一份 `dsh-acycle` 或旧的 Acycle 用户 patch，自动安装会停止，避免替换你的原配置。
+这会生成 `state/dsh-acycle-0.7.2-light.2.tgz`。支持的宿主也可在插件管理界面安装此文件。它的 bundle 已带本机路径，**无需手动合并 YAML**。若已有另一份 `dsh-acycle` 或旧的 Acycle 用户 patch，自动安装会停止，避免替换你的原配置。
 
-`state/mcp-server.json` 是等价的 stdio MCP 接入片段，供支持这种配置格式的客户端手动使用；它不是任意版本官方 Harness 的一键适配替代。原生插件有 24 个工具（含附件导入），MCP/独立桥接有 23 个（不含宿主附件导入）。GUI 未开启时相关工具仍可发现，但调用会提示连接未就绪。
+`state/mcp-server.json` 是等价的 stdio MCP 接入片段，供支持这种配置格式的客户端手动使用；它不是任意版本官方 Harness 的一键适配替代。Acycle 原生插件有 24 个工具（含附件导入），预设另外提供官方 web_search / web_fetch 两个工具，MCP/独立桥接有 23 个（不含宿主附件导入）。GUI 未开启时相关工具仍可发现，但调用会提示连接未就绪。
 
 ## 随时移除
 
@@ -99,3 +99,7 @@ python3 -I setup.py prepare --matlab "/Applications/MATLAB_R2024a.app/bin/matlab
 - [原始 Acycle 用户手册目录](https://github.com/mingsongli/acycle/tree/b52ea9f510f3be00bde9a0238b9898a1e2315b74/doc)
 
 `DISTRIBUTION.json` 和 `payload.zip/manifest.json` 保存来源、校验和、保留文件与省略清单。打包验收和原始 MATLAB 数值验收属于不同记录；`Check.command` 不声称跑过 MATLAB 或真实模型 API。本机生成的 `state/` 包含绝对路径，应留在本机，不要作为通用安装包再次发布。
+
+## 从 0.7.2-1 更新
+
+已有安装可只下载 `Acycle_Harness_Newark_Web_Update_0.7.2-2.zip` 小补丁，退出官方 App 后双击其中 `Update-Web.command`，选原轻量包目录。无需重新下载完整 35 MB 包。补丁保留原有路径并复制 Newark 试验资料。

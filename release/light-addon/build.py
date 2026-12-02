@@ -7,7 +7,10 @@ import shutil
 import zipfile
 
 SOURCE_SHA = 'dcf506d3f4f327f82ecaaac59bd39a43d24e0f29fe60570eb9e5f1e2acfc1a66'
-NAME = 'Acycle_Harness_Light_0.7.2-1'
+NAME = 'Acycle_Harness_Light_0.7.2-2'
+DEMO_NAME = 'Newark_Demo_for_Acycle_0.7.2'
+UPDATE_NAME = 'Acycle_Harness_Newark_Web_Update_0.7.2-2'
+DATA_NAME = 'Example-LateTriassicNewarkDepthRank.txt'
 HERE = Path(__file__).resolve().parent
 
 
@@ -59,6 +62,34 @@ def build(source, output):
             shutil.copyfile(item, folder / item.name)
     with zipfile.ZipFile(source) as original:
         (folder / 'LICENSE').write_bytes(original.read('Acycle_3.1.1_Harness_0.7.2/acycle/LICENSE'))
+        newark = original.read('Acycle_3.1.1_Harness_0.7.2/menu/upstream/master/data/Examples/' + DATA_NAME)
+    assert digest(newark) == '1cd82c19c0de98a8c4d6f09d3af1fdb3ff2e07fe93c3ee241102dd75e4b65ac2'
+    demo = folder / 'Newark_Demo'
+    shutil.copytree(HERE / 'newark', demo)
+    (demo / DATA_NAME).write_bytes(newark)
+    (demo / 'LICENSE').write_bytes((folder / 'LICENSE').read_bytes())
+    (demo / 'SHA256SUMS').write_text(digest(newark) + '  ' + DATA_NAME + '\n')
+    (output / DATA_NAME).write_bytes(newark)
+    with zipfile.ZipFile(output / (DEMO_NAME + '.zip'), 'w') as archive:
+        for item in sorted(demo.rglob('*')):
+            if item.is_file():
+                entry(archive, DEMO_NAME + '/' + item.relative_to(demo).as_posix(), item.read_bytes())
+    update = output / UPDATE_NAME
+    if update.exists():
+        shutil.rmtree(update)
+    shutil.copytree(HERE / 'update', update, ignore=shutil.ignore_patterns('__pycache__'))
+    (update / 'payload').mkdir(exist_ok=True)
+    shutil.copyfile(folder / 'setup.py', update / 'payload/setup.py')
+    shutil.copytree(demo, update / 'Newark_Demo')
+    update_manifest = {'format': 1, 'target_version': '0.7.2-light.2',
+        'accepted_setup_sha256': ['d76c37e67c8edcecf984a96480edfbf8e7efab886a4b45e090ef2a92f894e7f3',
+                                  digest((folder / 'setup.py').read_bytes())],
+        'new_setup_sha256': digest((folder / 'setup.py').read_bytes())}
+    (update / 'UPDATE.json').write_text(json.dumps(update_manifest, indent=2) + '\n')
+    with zipfile.ZipFile(output / (UPDATE_NAME + '.zip'), 'w') as archive:
+        for item in sorted(update.rglob('*')):
+            if item.is_file():
+                entry(archive, UPDATE_NAME + '/' + item.relative_to(update).as_posix(), item.read_bytes(), item.suffix == '.command')
     for name, command in [('Install', 'install'), ('Open-Acycle', 'open'),
                           ('Check', 'check'), ('Remove', 'remove')]:
         body = (folder / 'launcher.sh').read_text().replace('@ACTION@', command)
@@ -74,8 +105,9 @@ def build(source, output):
     (folder / 'DISTRIBUTION.json').write_text(json.dumps(info, indent=2) + '\n')
     output_zip = output / (NAME + '.zip')
     with zipfile.ZipFile(output_zip, 'w') as archive:
-        for item in sorted(folder.iterdir()):
-            entry(archive, NAME + '/' + item.name, item.read_bytes(), item.suffix == '.command')
+        for item in sorted(folder.rglob('*')):
+            if item.is_file():
+                entry(archive, NAME + '/' + item.relative_to(folder).as_posix(), item.read_bytes(), item.suffix == '.command')
     report = {**info, 'archive': output_zip.name, 'bytes': output_zip.stat().st_size,
               'sha256': digest(output_zip.read_bytes()),
               'omitted': omitted, 'retained_files_byte_identical': True}
