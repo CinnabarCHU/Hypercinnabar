@@ -1,0 +1,86 @@
+name: GPT-6.2 Sol calls Acycle MATLAB
+on:
+  push:
+    branches: [test/gpt-matlab-20261209]
+    paths:
+      - harness/validation/openai-matlab/**
+      - harness/overlay/plugin/index.mjs
+      - .github/workflows/acycle-openai-matlab.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: acycle-openai-matlab-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  live-matlab:
+    if: github.repository == 'CinnabarCHU/Hypercinnabar'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Install pinned Harness and verified Acycle release
+        run: |
+          set -eu
+          cd harness/validation/openai-matlab
+          npm ci --no-audit --no-fund
+          node node_modules/@deepseek-ai/dsh-subprocess-local/scripts/ensure-spawn-helper.mjs
+          python prepare-ci.py "$RUNNER_TEMP/acycle-ci"
+          node test-credential-isolation.mjs --plugin "$RUNNER_TEMP/acycle-ci/plugin/package/index.mjs"
+          python -m unittest test_export.py
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2024b
+          products: Signal_Processing_Toolbox Statistics_and_Machine_Learning_Toolbox Curve_Fitting_Toolbox Optimization_Toolbox
+      - uses: actions/checkout@v4
+        with:
+          repository: matlab-actions/run-command
+          ref: 37b454c384483087929a3d652be474ba585a9659
+          path: .ci-mathworks
+          persist-credentials: false
+      - name: Prepare credential-guarded MATLAB launcher
+        run: |
+          set -eu
+          chmod +x .ci-mathworks/dist/bin/glnxa64/run-matlab-command
+          chmod +x harness/validation/openai-matlab/matlab-launcher.py
+          echo "ACYCLE_MW=$GITHUB_WORKSPACE/.ci-mathworks/dist/bin/glnxa64/run-matlab-command" >> "$GITHUB_ENV"
+          echo "MATLAB_EXECUTABLE=$GITHUB_WORKSPACE/harness/validation/openai-matlab/matlab-launcher.py" >> "$GITHUB_ENV"
+          echo 'MW_BATCH_LICENSING_ONLINE=true' >> "$GITHUB_ENV"
+      - name: GPT performs three MATLAB operations through Harness tools
+        env:
+          OPENAI_API_KEY: ${{ secrets.ACYCLE_OPENAI_TEST_20261209 }}
+          DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 }}
+        run: |
+          set -eu
+          test -n "$OPENAI_API_KEY" && test -n "$DEEPSEEK_API_KEY"
+          cd harness/validation/openai-matlab
+          node run.mjs --addon "$RUNNER_TEMP/acycle-ci/Acycle_Harness_Light_0.7.2-3" --plugin "$RUNNER_TEMP/acycle-ci/plugin/package/index.mjs" --output "$RUNNER_TEMP/acycle-private" > "$RUNNER_TEMP/acycle-console-private.txt" 2>&1
+      - name: Verify numeric results in MATLAB without provider credentials
+        run: |
+          set -eu
+          "$MATLAB_EXECUTABLE" -batch "addpath(fullfile(getenv('GITHUB_WORKSPACE'),'harness','validation','openai-matlab')); verify_matlab(fullfile(getenv('RUNNER_TEMP'),'acycle-private','grading-manifest.json'),fullfile(getenv('RUNNER_TEMP'),'acycle-private','numerical-checks.json'));" > "$RUNNER_TEMP/acycle-verify-private.txt" 2>&1
+      - name: Export allowlisted evidence and scan for credentials
+        if: always()
+        env:
+          OPENAI_API_KEY: ${{ secrets.ACYCLE_OPENAI_TEST_20261209 }}
+          DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 }}
+        run: python harness/validation/openai-matlab/export-evidence.py "$RUNNER_TEMP/acycle-private" "$RUNNER_TEMP/acycle-public"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acycle-gpt-matlab-${{ github.run_id }}
+          path: ${{ runner.temp }}/acycle-public/
+          retention-days: 1
+          if-no-files-found: warn
+          include-hidden-files: false

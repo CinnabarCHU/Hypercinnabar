@@ -30,9 +30,10 @@ export function runBridge(request, { python = process.env.ACYCLE_PYTHON || 'pyth
     // The model provider owns this credential; numerical workers never need it.
     // Remove it after applying overrides so config cannot reintroduce it.
     const childEnvironment = { ...process.env, ...environment }
-    const secrets = [...new Set([process.env.DEEPSEEK_API_KEY, environment.DEEPSEEK_API_KEY].filter(Boolean))]
+    const secrets = [...new Set([process.env.DEEPSEEK_API_KEY, environment.DEEPSEEK_API_KEY, process.env.OPENAI_API_KEY, environment.OPENAI_API_KEY].filter(Boolean))]
     const redact = value => secrets.reduce((text, secret) => text.replaceAll(secret, '[REDACTED]'), value)
     delete childEnvironment.DEEPSEEK_API_KEY
+    delete childEnvironment.OPENAI_API_KEY
     const child = spawn(python, ['-m', 'acycle_deepseek.harness_bridge'], {
       stdio: ['pipe', 'pipe', 'pipe'], shell: false, detached: process.platform !== 'win32',
       env: childEnvironment,
