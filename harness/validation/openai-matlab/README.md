@@ -11,6 +11,11 @@ An independent MATLAB acceptance step verifies the exact interpolation values,
 filter outputs against direct Acycle calls, interior pass/stop sinusoid gains,
 unchanged input and other parameters, immutable parent/child runs, and PNG files.
 No geological units, age model or astronomical interpretation is inferred.
+The verifier follows the successful tool responses' run IDs to the original
+MATLAB records, checking the input hashes; the compact model-facing responses
+use a different schema. The workflow exercises the same verifier on a separate,
+credential-free replay before starting paid calls. The published numbers are
+then computed from the three actual model-initiated runs, not that replay.
 
 The OpenAI route sends `gpt-6.2-sol`, `xhigh`, and explicit `strict: false` tool
 definitions via `compat.supportsStrictMode: true`. A separate Harness session

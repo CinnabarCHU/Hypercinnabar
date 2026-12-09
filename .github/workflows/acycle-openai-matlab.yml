@@ -73,6 +73,10 @@ jobs:
           alias_runtime="$RUNNER_TEMP/acycle-runtime-alias"
           ln -s "$real_runtime" "$alias_runtime"
           "$MATLAB_EXECUTABLE" -batch "addpath(fullfile(getenv('GITHUB_WORKSPACE'),'harness','validation','openai-matlab')); check_source_path('$real_runtime','$alias_runtime');"
+      - name: Verify the numerical checks without either API key
+        run: |
+          addon="$RUNNER_TEMP/acycle-ci/Acycle_Harness_Light_0.7.2-3"
+          "$addon/.venv/bin/python" -I harness/validation/openai-matlab/preflight-numerics.py "$addon"
       - name: GPT performs three MATLAB operations through Harness tools
         id: live
         env:

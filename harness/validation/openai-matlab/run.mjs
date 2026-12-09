@@ -159,7 +159,7 @@ finally{
   try{await harness.close()}catch(error){receipt.errors.push(String(error));receipt.status='failed'}
   receipt.finished_at=new Date().toISOString()
   try{receipt.wire=String(await readFile(wireFile)).trim().split('\n').filter(Boolean).map(line=>JSON.parse(line))}catch{}
-  const manifest={workspace,acycle_root:join(addon,'runtime/menu/upstream/master'),cases:{}}
+  const manifest={origin:'live_model_tool_calls',workspace,acycle_root:join(addon,'runtime/menu/upstream/master'),cases:{}}
   for(const turn of receipt.turns){
     const wanted={interpolation:'acycle_interpolate_pro',newark:'acycle_analyze',rerun:'acycle_rerun'}[turn.id]
     if(!wanted)continue

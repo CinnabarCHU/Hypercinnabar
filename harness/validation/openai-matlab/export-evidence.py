@@ -61,7 +61,8 @@ for turn in receipt['turns']:
             item['diagnostic']=detail[:6000]
             errors.append(item)
         trace.append(item)
-summary={'status':'passed' if receipt.get('status')=='completed' and numerical.get('status')=='passed' and wire_ok and openai_success and search_success else 'failed',
+model_numbers=numerical.get('status')=='passed' and numerical.get('origin')=='live_model_tool_calls' and numerical.get('scientific_runs_verified')==3
+summary={'status':'passed' if receipt.get('status')=='completed' and model_numbers and wire_ok and openai_success and search_success else 'failed',
     'harness_status':receipt.get('status'),'numerical_status':numerical.get('status'),
     'model':'gpt-6.2-sol','reasoning_effort':'xhigh','actual_request_settings_verified':wire_ok,
     'openai_requests':len(requests),'openai_successful_responses':openai_success,
