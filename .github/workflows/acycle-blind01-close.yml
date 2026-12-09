@@ -1,0 +1,40 @@
+name: Acycle blind 01 — read-only finalization control
+on:
+  push:
+    branches: [test/acycle-blind01-20261209]
+    paths:
+      - .github/workflows/acycle-blind01-close.yml
+      - harness/validation/blind01-finalize/**
+permissions:
+  contents: read
+  actions: read
+jobs:
+  finalize:
+    if: github.repository == 'CinnabarCHU/Hypercinnabar'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          repository: CinnabarCHU/Hypercinnabar
+          run-id: 48294725304
+          name: acycle-blind01-48294725304
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/first-blind-trial
+      - name: Obtain one final response without tools or new calculations
+        env:
+          OPENAI_API_KEY: ${{ secrets.ACYCLE_OPENAI_TEST_20261209 }}
+        run: |
+          umask 077
+          python harness/validation/blind01-finalize/close.py "$RUNNER_TEMP/first-blind-trial" harness/validation/openai-matlab/blind01/input/TASK.md "$RUNNER_TEMP/blind-close-public"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acycle-blind01-close-${{ github.run_id }}
+          path: ${{ runner.temp }}/blind-close-public/
+          retention-days: 1
+          if-no-files-found: warn
+          include-hidden-files: false
