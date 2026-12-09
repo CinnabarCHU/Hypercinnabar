@@ -1,5 +1,5 @@
 // One Responses request is reserved for submitting the answer in the active SDK turn.
-export const model = 'gpt-6.2-astra', effort = 'max'
+export const model = 'gpt-6.2-sol', effort = 'max'
 export const limits = Object.freeze({lookup:48, science:16, other:32, requests:24})
 const lookup = new Set(['acycle_catalog','acycle_menu_catalog','acycle_capabilities','skill'])
 const other = new Set(['acycle_get_run','acycle_gui_events','acycle_gui_inspect','acycle_import_attachment','acycle_inspect','working_directory','present','read_image'])

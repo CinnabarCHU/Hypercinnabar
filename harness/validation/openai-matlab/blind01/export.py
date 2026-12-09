@@ -57,7 +57,7 @@ def main(private,public):
     reserved={"bash","shell","powershell","web_fetch","web_search","terminal","pty","exec"}
     # Only published Acycle tools and the usual local SDK helpers are permitted.
     allowed_helpers={"working_directory","present","read_image","skill"}
-    policy=bool(settings) and all(w["host"]=="api.openai.com" and w["path"]=="/v1/responses" and w["model"]=="gpt-6.2-astra" and w["effort"]=="max"
+    policy=bool(settings) and all(w["host"]=="api.openai.com" and w["path"]=="/v1/responses" and w["model"]=="gpt-6.2-sol" and w["effort"]=="max"
         and w["strict_false"] and all(n not in reserved and (n.startswith("acycle_") or n in allowed_helpers) for n in w["tool_names"]) for w in settings)
     forced=[i for i,w in enumerate(settings) if w["budget_reason"] and 200<=w["status"]<300]
     policy=policy and len(settings)<=24 and len(forced)<=1 and (not forced or forced==[len(settings)-1]) and all(not w["budget_reason"] or w["tool_choice"]=="none" for w in settings)

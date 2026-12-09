@@ -42,7 +42,7 @@ const patch=[
     {id:'llm-pi-ai',name:url('@deepseek-ai/dsh-llm-pi-ai'),config:{providers:{'openai-acycle':{
       api:'openai-responses',baseURL:'https://api.openai.com/v1',apiKeyEnv:'OPENAI_API_KEY',compat:{supportsStrictMode:true},
       transport:'sse',timeoutMs:420000,streamIdleTimeoutMs:300000,retryPolicy:{mode:'normal',maxRetries:1},
-      models:[{id:model,name:'GPT-6.2 Astra',contextWindow:1050000,maxTokens:128000,input:['text','image'],reasoningEfforts:{[effort]:effort}}]
+      models:[{id:model,name:'GPT-6.2 Sol',contextWindow:1050000,maxTokens:128000,input:['text','image'],reasoningEfforts:{[effort]:effort}}]
     }}}},
     {id:'acycle-skills',name:url('@deepseek-ai/dsh-skill')},{id:'acycle-tool-skill',name:url('@deepseek-ai/dsh-tool-skill')},
     {id:'acycle-present',name:url('@deepseek-ai/dsh-tool-present')},
