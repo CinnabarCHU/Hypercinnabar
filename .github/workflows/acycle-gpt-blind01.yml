@@ -1,0 +1,89 @@
+name: Acycle blind 01 — GPT judges two anonymous sections
+on:
+  push:
+    branches: [test/acycle-blind01-20261209]
+    paths:
+      - .github/workflows/acycle-gpt-blind01.yml
+      - harness/validation/openai-matlab/blind01/**
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: acycle-blind01-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  blind:
+    if: github.repository == 'CinnabarCHU/Hypercinnabar'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 43
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the OpenAI test secret is configured
+        env:
+          HAVE_OPENAI: ${{ secrets.ACYCLE_OPENAI_TEST_20261209 != '' }}
+        run: |
+          if [[ "$HAVE_OPENAI" != true ]]; then echo 'Missing ACYCLE_OPENAI_TEST_20261209'; exit 1; fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Prepare the pinned Harness and verify the credential boundary
+        run: |
+          set -eu
+          cd harness/validation/openai-matlab
+          npm ci --no-audit --no-fund
+          node node_modules/@deepseek-ai/dsh-subprocess-local/scripts/ensure-spawn-helper.mjs
+          python prepare-ci.py "$RUNNER_TEMP/acycle-ci"
+          node test-credential-isolation.mjs --plugin "$RUNNER_TEMP/acycle-ci/plugin/package/index.mjs"
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2024b
+          products: Signal_Processing_Toolbox Statistics_and_Machine_Learning_Toolbox Curve_Fitting_Toolbox Optimization_Toolbox
+      - uses: actions/checkout@v4
+        with:
+          repository: matlab-actions/run-command
+          ref: 37b454c384483087929a3d652be474ba585a9659
+          path: .ci-mathworks
+          persist-credentials: false
+      - name: Prepare credential-guarded MATLAB
+        run: |
+          chmod +x .ci-mathworks/dist/bin/glnxa64/run-matlab-command harness/validation/openai-matlab/matlab-launcher.py
+          echo "ACYCLE_MW=$GITHUB_WORKSPACE/.ci-mathworks/dist/bin/glnxa64/run-matlab-command" >> "$GITHUB_ENV"
+          echo "MATLAB_EXECUTABLE=$GITHUB_WORKSPACE/harness/validation/openai-matlab/matlab-launcher.py" >> "$GITHUB_ENV"
+          echo 'MW_BATCH_LICENSING_ONLINE=true' >> "$GITHUB_ENV"
+      - name: Check the released MATLAB source path without API credentials
+        run: |
+          set -eu
+          real_runtime="$RUNNER_TEMP/acycle-ci/Acycle_Harness_Light_0.7.2-3/runtime"
+          alias_runtime="$RUNNER_TEMP/acycle-runtime-alias"
+          ln -s "$real_runtime" "$alias_runtime"
+          "$MATLAB_EXECUTABLE" -batch "addpath(fullfile(getenv('GITHUB_WORKSPACE'),'harness','validation','openai-matlab')); check_source_path('$real_runtime','$alias_runtime');"
+      - name: GPT performs a single blind trial and freezes its answer
+        id: blind
+        env:
+          OPENAI_API_KEY: ${{ secrets.ACYCLE_OPENAI_TEST_20261209 }}
+        run: |
+          set -eu
+          umask 077
+          cd harness/validation/openai-matlab
+          node blind01/run.mjs --addon "$RUNNER_TEMP/acycle-ci/Acycle_Harness_Light_0.7.2-3" --plugin "$RUNNER_TEMP/acycle-ci/plugin/package/index.mjs" --output "$RUNNER_TEMP/blind-private" 3>&1 >"$RUNNER_TEMP/blind-console-private.log" 2>&1
+      - name: Scan and export the sealed answer and original MATLAB records
+        if: ${{ !cancelled() && (steps.blind.outcome == 'success' || steps.blind.outcome == 'failure') }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.ACYCLE_OPENAI_TEST_20261209 }}
+        run: python harness/validation/openai-matlab/blind01/export.py "$RUNNER_TEMP/blind-private" "$RUNNER_TEMP/blind-public"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.blind.outcome == 'success' || steps.blind.outcome == 'failure') }}
+        with:
+          name: acycle-blind01-${{ github.run_id }}
+          path: ${{ runner.temp }}/blind-public/
+          retention-days: 1
+          if-no-files-found: warn
+          include-hidden-files: false
