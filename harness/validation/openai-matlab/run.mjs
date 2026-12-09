@@ -2,7 +2,8 @@ import { DeepSeekHarness } from '@deepseek-ai/dsh-sdk-client'
 import { Context } from '@deepseek-ai/cordis'
 import AttachmentStore from '@deepseek-ai/dsh-attachment-local'
 import { createRequire } from 'node:module'
-import { readFile, writeFile, mkdir, chmod, copyFile, symlink } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, chmod, copyFile, cp, realpath, symlink } from 'node:fs/promises'
+import { constants } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -16,13 +17,14 @@ const { values } = parseArgs({ options: {
   stages: { type: 'string', default: 'connection,search,interpolation,newark,rerun' },
 } })
 if (!process.env.OPENAI_API_KEY || !process.env.DEEPSEEK_API_KEY) throw new Error('Both provider credentials must be supplied through the launching environment')
-const addon = resolve(values.addon)
+const addon = await realpath(values.addon)
 const plugin = resolve(values.plugin)
-const output = resolve(values.output)
+const requestedOutput = resolve(values.output)
+await mkdir(dirname(requestedOutput), {recursive:true})
+await mkdir(requestedOutput)
+const output = await realpath(requestedOutput)
 const workspace = join(output, 'workspace')
 const dshHome = join(output, 'harness-home')
-await mkdir(dirname(output), {recursive:true})
-await mkdir(output)
 await mkdir(workspace, { recursive: true })
 const secretValues = [process.env.OPENAI_API_KEY, process.env.DEEPSEEK_API_KEY]
 const redact = value => secretValues.reduce((s,k)=>s.replaceAll(k,'[REDACTED]'),JSON.stringify(value,null,2))
@@ -36,7 +38,12 @@ if (!matlab) throw new Error('Set MATLAB_EXECUTABLE to the CI MATLAB launcher')
 const bridgeRoot=join(output,'addon-sandbox')
 await mkdir(join(bridgeRoot,'state'),{recursive:true})
 await copyFile(join(addon,'addon_bridge.py'),join(bridgeRoot,'addon_bridge.py'))
-await symlink(join(addon,'runtime'),join(bridgeRoot,'runtime'),'dir')
+// MATLAB's which() returns the physical filename, which the release compares
+// literally against its configured scientific directory. Use an actual private
+// directory; linking runtime creates a false shadowing error on Linux.
+await cp(join(addon,'runtime'),join(bridgeRoot,'runtime'),{recursive:true,dereference:true,mode:constants.COPYFILE_FICLONE})
+const probe=join(bridgeRoot,'runtime','menu','upstream','master','code','seriesanalysis','interpolate.m')
+if(await realpath(probe)!==probe)throw Error('The isolated MATLAB source path must be physical')
 await symlink(join(addon,'payload.zip'),join(bridgeRoot,'payload.zip'),'file')
 await writeFile(join(bridgeRoot,'state/settings.json'),JSON.stringify({root:bridgeRoot,workspace,matlab,python},null,2)+'\n')
 const wrapper = join(output,'acycle-python')

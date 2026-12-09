@@ -66,6 +66,13 @@ jobs:
           echo "ACYCLE_MW=$GITHUB_WORKSPACE/.ci-mathworks/dist/bin/glnxa64/run-matlab-command" >> "$GITHUB_ENV"
           echo "MATLAB_EXECUTABLE=$GITHUB_WORKSPACE/harness/validation/openai-matlab/matlab-launcher.py" >> "$GITHUB_ENV"
           echo 'MW_BATCH_LICENSING_ONLINE=true' >> "$GITHUB_ENV"
+      - name: Verify MATLAB resolves the physical Acycle source
+        run: |
+          set -eu
+          real_runtime="$RUNNER_TEMP/acycle-ci/Acycle_Harness_Light_0.7.2-3/runtime"
+          alias_runtime="$RUNNER_TEMP/acycle-runtime-alias"
+          ln -s "$real_runtime" "$alias_runtime"
+          "$MATLAB_EXECUTABLE" -batch "addpath(fullfile(getenv('GITHUB_WORKSPACE'),'harness','validation','openai-matlab')); check_source_path('$real_runtime','$alias_runtime');"
       - name: GPT performs three MATLAB operations through Harness tools
         id: live
         env:

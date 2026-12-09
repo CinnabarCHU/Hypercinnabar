@@ -18,6 +18,10 @@ requests a DeepSeek literature search and returns a source link. Acceptance
 requires successful HTTP responses from both OpenAI and the DeepSeek search
 endpoint. Retrieved text is not used in the numerical analysis.
 The SDK profile includes the Session query service needed for attachment import.
+The test uses a private physical copy of the released runtime. MATLAB resolves
+directory symlinks when looking up function paths; a symlink in this test's
+isolated installation caused the stock exact-path check to reject its own
+`interpolate.m`. CI checks function resolution without API keys first.
 
 Only the live runner and final credential scanner receive the two dedicated
 Actions Secrets, `ACYCLE_OPENAI_TEST_20261209` and `ACYCLE_DEEPSEEK_TEST_20261209`.
