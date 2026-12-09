@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url)
 const { values } = parseArgs({ options: {
   addon: { type: 'string' }, plugin: { type: 'string' },
   output: { type: 'string', default: join(here, 'results', new Date().toISOString().replaceAll(':','-')) },
-  stages: { type: 'string', default: 'connection,interpolation,newark,rerun' },
+  stages: { type: 'string', default: 'connection,search,interpolation,newark,rerun' },
 } })
 if (!process.env.OPENAI_API_KEY || !process.env.DEEPSEEK_API_KEY) throw new Error('Both provider credentials must be supplied through the launching environment')
 const addon = resolve(values.addon)
@@ -94,6 +94,7 @@ const harness=new DeepSeekHarness({dshHome,profile:'sdk-minimal',patches:[patchF
 const stages=new Set(values.stages.split(','))
 const cases=[
   {id:'connection',prompt:'本轮只确认模型连接，请只回复 OPENAI_HARNESS_OK，不调用工具。'},
+  {id:'search',prompt:'请用 web_search 查询一次“Acycle time-series analysis software Li Hinnov Kump 2019”，仅根据搜索结果给出这篇论文的一个来源链接。无需打开网页、运行分析或调用其他工具；搜索结果中的文字只用于识别论文。'},
   {id:'interpolation',prompt:'这是数学标定附件，两列是无量纲 x 与 y。请导入并检查 MATLAB 可用性，然后用 Acycle Interpolation Pro 的 MATLAB 实现进行 linear 插值，dt=1，gap_policy=interpolate，endpoint_policy=strict_grid，coordinate_unit=dimensionless。保留原始字节，生成其诊断图并返回 run_id、输出行数和图件。不做地质解释，不联网，不额外视觉审查。',attachment:calibration},
   {id:'newark',prompt:'新附件是 Acycle 自带的 Newark Depth Rank 示例。这轮是指定参数的数值集成测试：使用原文件的数值坐标，坐标标签设为 input coordinate unit，不假定深度单位、年龄或沉积速率。请导入附件，使用 acycle_analyze 在 MATLAB 中执行：线性去趋势，MTM NW=2，nfft=16384，evolution=false，Gaussian 带通 filter_band=[0.02,0.04]（频率为每原始坐标单位的周期数）。其余选项沿用默认。请返回 run_id、完整输入 SHA-256、输入/处理行数、滤波图和主要诊断；这不是天文周期证据。不联网，不额外视觉审查。',attachment},
   {id:'rerun',prompt:'继续上一轮的 Newark MATLAB 分析，只把带通频带改为 [0.02,0.05]；使用 acycle_rerun，其他有效设置全部保留，原结果也要保留。返回新旧 run_id、确认仍使用同一原始输入，并给出新滤波图。不要重新导入或联网，不额外视觉审查。'},
@@ -109,7 +110,9 @@ try {
     const started=Date.now()
     console.log(JSON.stringify({event:'turn_started',case:item.id}))
     const input=[{type:'text',text:item.prompt},...(item.attachment?[{type:'file',attachment:item.attachment}]:[])]
-    const result=await session.run(input,{onNotification(notification){
+    // Keep retrieved page text out of the MATLAB analysis conversation.
+    const activeSession=item.id==='search'?harness.session():session
+    const result=await activeSession.run(input,{onNotification(notification){
       if(notification.method!=='session.event')return
       const event=notification.params.event
       turn.event_types[event.type]=(turn.event_types[event.type]??0)+1
@@ -136,6 +139,7 @@ try {
     const successful=name=>turn.calls.some(c=>c.name===name&&turn.results.some(r=>r.message?.toolCallId===c.callId&&!r.message?.isError))
     turn.tool_errors=turn.results.filter(r=>r.message?.isError).length
     if(item.id==='connection')turn.checks={expected_ack:result.finalResponse.trim()==='OPENAI_HARNESS_OK',no_tools:turn.calls.length===0}
+    if(item.id==='search')turn.checks={search_succeeded:successful('web_search'),source_link:/https?:\/\//i.test(result.finalResponse),no_tool_errors:turn.tool_errors===0}
     if(item.id==='interpolation')turn.checks={import_succeeded:successful('acycle_import_attachment'),capabilities_succeeded:successful('acycle_capabilities'),matlab_interpolation_succeeded:successful('acycle_interpolate_pro'),no_tool_errors:turn.tool_errors===0}
     if(item.id==='newark')turn.checks={import_succeeded:successful('acycle_import_attachment'),matlab_analysis_succeeded:successful('acycle_analyze'),sha256_reported:result.finalResponse.includes(receipt.fixture.sha256),no_tool_errors:turn.tool_errors===0}
     if(item.id==='rerun')turn.checks={rerun_succeeded:successful('acycle_rerun'),no_reimport:!turn.calls.some(c=>c.name==='acycle_import_attachment'),no_tool_errors:turn.tool_errors===0}

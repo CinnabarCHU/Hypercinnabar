@@ -13,8 +13,10 @@ unchanged input and other parameters, immutable parent/child runs, and PNG files
 No geological units, age model or astronomical interpretation is inferred.
 
 The OpenAI route sends `gpt-6.2-sol`, `xhigh`, and explicit `strict: false` tool
-definitions via `compat.supportsStrictMode: true`. Search/fetch remain routed to
-DeepSeek when needed; this scientific test does not ask the model to search.
+definitions via `compat.supportsStrictMode: true`. A separate Harness session
+requests a DeepSeek literature search and returns a source link. Acceptance
+requires successful HTTP responses from both OpenAI and the DeepSeek search
+endpoint. Retrieved text is not used in the numerical analysis.
 The SDK profile includes the Session query service needed for attachment import.
 
 Only the live runner and final credential scanner receive the two dedicated

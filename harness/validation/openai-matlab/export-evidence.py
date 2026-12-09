@@ -38,6 +38,12 @@ numerical=json.loads(numerical_path.read_text()) if numerical_path.is_file() els
 wire_path=private/'wire-audit.jsonl'
 wire=[json.loads(line) for line in wire_path.read_text().splitlines()] if wire_path.is_file() else []
 requests=[w for w in wire if w['kind']=='request' and w.get('host')=='api.openai.com']
+responses={w['id']:w['status'] for w in wire if w['kind']=='response'}
+def successful_http(requests):
+    return sum(200<=responses.get(w['id'],0)<300 for w in requests)
+openai_success=successful_http(requests)
+searches=[w for w in wire if w['kind']=='request' and w.get('host')=='api.deepseek.com' and w.get('path')=='/v1/tools/search']
+search_success=successful_http(searches)
 wire_ok=bool(requests) and all(w.get('model')=='gpt-6.2-sol' and w.get('reasoning_effort')=='xhigh'
     and all(t.get('strict') is False for t in w.get('tool_schemas',[])) for w in requests)
 errors=[]
@@ -55,10 +61,12 @@ for turn in receipt['turns']:
             item['diagnostic']=detail[:6000]
             errors.append(item)
         trace.append(item)
-summary={'status':'passed' if receipt.get('status')=='completed' and numerical.get('status')=='passed' and wire_ok else 'failed',
+summary={'status':'passed' if receipt.get('status')=='completed' and numerical.get('status')=='passed' and wire_ok and openai_success and search_success else 'failed',
     'harness_status':receipt.get('status'),'numerical_status':numerical.get('status'),
     'model':'gpt-6.2-sol','reasoning_effort':'xhigh','actual_request_settings_verified':wire_ok,
-    'openai_requests':len(requests),'tool_calls':len(trace),'tool_errors':len(errors),
+    'openai_requests':len(requests),'openai_successful_responses':openai_success,
+    'deepseek_search_requests':len(searches),'deepseek_successful_responses':search_success,
+    'tool_calls':len(trace),'tool_errors':len(errors),
     'run_ids':{k:v.get('run_id') for k,v in manifest['cases'].items()},
     'tests':[{'id':t['id'],'checks':t.get('checks'),'seconds':t.get('duration_seconds')} for t in receipt['turns']],
     'errors':receipt.get('errors',[]),'stop_reason':receipt.get('stop_reason'),

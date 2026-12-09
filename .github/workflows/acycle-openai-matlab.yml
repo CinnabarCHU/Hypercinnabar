@@ -21,6 +21,15 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Check that both test secrets are configured
+        env:
+          HAVE_OPENAI: ${{ secrets.ACYCLE_OPENAI_TEST_20261209 != '' }}
+          HAVE_DEEPSEEK: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 != '' }}
+        run: |
+          missing=0
+          if [[ "$HAVE_OPENAI" != true ]]; then echo 'Missing ACYCLE_OPENAI_TEST_20261209'; missing=1; fi
+          if [[ "$HAVE_DEEPSEEK" != true ]]; then echo 'Missing ACYCLE_DEEPSEEK_TEST_20261209'; missing=1; fi
+          exit "$missing"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -58,6 +67,7 @@ jobs:
           echo "MATLAB_EXECUTABLE=$GITHUB_WORKSPACE/harness/validation/openai-matlab/matlab-launcher.py" >> "$GITHUB_ENV"
           echo 'MW_BATCH_LICENSING_ONLINE=true' >> "$GITHUB_ENV"
       - name: GPT performs three MATLAB operations through Harness tools
+        id: live
         env:
           OPENAI_API_KEY: ${{ secrets.ACYCLE_OPENAI_TEST_20261209 }}
           DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 }}
@@ -67,6 +77,7 @@ jobs:
           cd harness/validation/openai-matlab
           node run.mjs --addon "$RUNNER_TEMP/acycle-ci/Acycle_Harness_Light_0.7.2-3" --plugin "$RUNNER_TEMP/acycle-ci/plugin/package/index.mjs" --output "$RUNNER_TEMP/acycle-private" > "$RUNNER_TEMP/acycle-console-private.txt" 2>&1
       - name: Verify numeric results in MATLAB without provider credentials
+        if: ${{ !cancelled() && (steps.live.outcome == 'success' || steps.live.outcome == 'failure') }}
         run: |
           set -eu
           "$MATLAB_EXECUTABLE" -batch "addpath(fullfile(getenv('GITHUB_WORKSPACE'),'harness','validation','openai-matlab')); verify_matlab(fullfile(getenv('RUNNER_TEMP'),'acycle-private','grading-manifest.json'),fullfile(getenv('RUNNER_TEMP'),'acycle-private','numerical-checks.json'));" > "$RUNNER_TEMP/acycle-verify-private.txt" 2>&1
