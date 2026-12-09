@@ -2,13 +2,15 @@
 import { DeepSeekHarness } from '@deepseek-ai/dsh-sdk-client'
 import { Context } from '@deepseek-ai/cordis'
 import AttachmentStore from '@deepseek-ai/dsh-attachment-local'
-import { constants, writeSync, writeFileSync } from 'node:fs'
+import { constants, writeSync, writeFileSync, renameSync } from 'node:fs'
 import { readFile, writeFile, mkdir, chmod, copyFile, cp, realpath, symlink } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath,pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+
+import { model, effort, limits, countCalls } from './budget.mjs'
 
 const here=dirname(fileURLToPath(import.meta.url)),require=createRequire(import.meta.url)
 const {values}=parseArgs({options:{addon:{type:'string'},plugin:{type:'string'},output:{type:'string'}}})
@@ -34,13 +36,13 @@ const url=name=>pathToFileURL(require.resolve(name)).href
 const patch=[
   ...['persistent-bash','persistent-pwsh','terminal-bash','terminal-pwsh','pty','llm-deepseek'].map(id=>({id,disabled:true})),
   {id:'agent-loop',config:{agents:[],maxParallelToolCalls:1}},
-  {id:'system-prompt',config:{personaPrefix:'You are an Acycle scientific assistant. Answer in Chinese. Use installed MATLAB/Acycle tools for scientific calculations, preserve data, and accurately report failed or unavailable operations. Network search and terminal tools are unavailable. Do not invent results or run IDs.'}},
+  {id:'system-prompt',config:{personaPrefix:'You are an Acycle scientific assistant. Answer in Chinese. Use installed MATLAB/Acycle tools for scientific calculations, preserve data, and accurately report failed or unavailable operations. Network search and terminal tools are unavailable. Do not invent results or run IDs. The tool budget is limited. If tools are no longer available, submit your best final answer in the requested format using the results already in this session.'}},
   {insert:[
     {id:'session-query',name:url('@deepseek-ai/dsh-session-query-sqlite'),config:{path:':memory:',openAt:'never'}},
     {id:'llm-pi-ai',name:url('@deepseek-ai/dsh-llm-pi-ai'),config:{providers:{'openai-acycle':{
       api:'openai-responses',baseURL:'https://api.openai.com/v1',apiKeyEnv:'OPENAI_API_KEY',compat:{supportsStrictMode:true},
-      transport:'sse',timeoutMs:240000,streamIdleTimeoutMs:180000,retryPolicy:{mode:'normal',maxRetries:1},
-      models:[{id:'gpt-6.2-sol',name:'GPT-6.2 Sol',contextWindow:1050000,maxTokens:128000,input:['text','image'],reasoningEfforts:{xhigh:'xhigh'}}]
+      transport:'sse',timeoutMs:420000,streamIdleTimeoutMs:300000,retryPolicy:{mode:'normal',maxRetries:1},
+      models:[{id:model,name:'GPT-6.2 Astra',contextWindow:1050000,maxTokens:128000,input:['text','image'],reasoningEfforts:{[effort]:effort}}]
     }}}},
     {id:'acycle-skills',name:url('@deepseek-ai/dsh-skill')},{id:'acycle-tool-skill',name:url('@deepseek-ai/dsh-tool-skill')},
     {id:'acycle-present',name:url('@deepseek-ai/dsh-tool-present')},
@@ -56,10 +58,16 @@ const ctx=new Context(),attachments=new AttachmentStore(ctx,{dshHome}),parts=[{t
 for(const name of ['Section_A.csv','Section_B.csv'])parts.push({type:'file',attachment:await attachments.saveFile({name,data:files[name]})})
 await ctx.fiber.dispose()
 const wireFile=join(output,'wire.jsonl')
-const env={...process.env,HARNESS_TEST_WIRE_LOG:wireFile,NODE_OPTIONS:[process.env.NODE_OPTIONS,'--import='+pathToFileURL(join(here,'../wire-audit.mjs')).href].filter(Boolean).join(' ')}
+const countersFile=join(output,'budget-counts.json')
+const persistCounts=trace=>{
+  writeFileSync(countersFile+'.tmp',JSON.stringify(countCalls(trace.map(c=>({id:c.id,name:c.tool})))))
+  renameSync(countersFile+'.tmp',countersFile)
+}
+persistCounts([])
+const env={...process.env,ACYCLE_BLIND_COUNTS:countersFile,HARNESS_TEST_WIRE_LOG:wireFile,NODE_OPTIONS:[process.env.NODE_OPTIONS,'--import='+pathToFileURL(join(here,'wire.mjs')).href].filter(Boolean).join(' ')}
 const harness=new DeepSeekHarness({dshHome,profile:'sdk-minimal',patches:[patchFile],cwd:workspace,processCwd:workspace,
-  provider:'openai-acycle',model:'gpt-6.2-sol',reasoningEffort:'xhigh',maxTokens:12288,initializeTimeoutMs:120000,requestTimeoutMs:1800000,env})
-const receipt={status:'running',started_utc:new Date().toISOString(),fixture_sha256:hashes,prompt_sha256:hash(prompt),sdk:JSON.parse(await readFile(require.resolve('@deepseek-ai/dsh-sdk-client/package.json'),'utf8')).version,plugin_sha256:hash(await readFile(plugin)),tool_budget:48,tool_trace:[],final_turns:0}
+  provider:'openai-acycle',model,reasoningEffort:effort,maxTokens:12288,initializeTimeoutMs:120000,requestTimeoutMs:1800000,env})
+const receipt={status:'running',started_utc:new Date().toISOString(),fixture_sha256:hashes,prompt_sha256:hash(prompt),sdk:JSON.parse(await readFile(require.resolve('@deepseek-ai/dsh-sdk-client/package.json'),'utf8')).version,plugin_sha256:hash(await readFile(plugin)),model,reasoning_effort:effort,tool_budget:limits,tool_trace:[],final_turns:0}
 const checkpoint=()=>writeFileSync(join(output,'receipt.json'),safe(JSON.stringify(receipt,null,2))+'\n')
 function progress(tag,num,name=''){try{writeSync(3,JSON.stringify({event:tag,count:num,tool:/^[a-z_0-9]{1,60}$/.test(name)?name:undefined,elapsed_s:Math.round((Date.now()-Date.parse(receipt.started_utc))/1000)})+'\n')}catch{/* offline diagnostics */}}
 function json(v){if(typeof v==='object')return v;try{return JSON.parse(v)}catch{return null}}
@@ -74,7 +82,7 @@ try{
       const d=e.data,args=json(d.arguments)
       const call={id:d.callId,tool:d.name,arguments:args??null,started_utc:new Date().toISOString()}
       receipt.tool_trace.push(call);progress('tool_call',receipt.tool_trace.length,d.name)
-      if(receipt.tool_trace.length>receipt.tool_budget&&!receipt.stop){receipt.stop='Tool limit exceeded';void harness.close()}
+      persistCounts(receipt.tool_trace)
       checkpoint()
     }else if(e.type==='tool/result'){
       const msg=e.data.message,call=receipt.tool_trace.find(c=>c.id===msg?.toolCallId)

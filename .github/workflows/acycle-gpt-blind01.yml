@@ -1,7 +1,7 @@
-name: Acycle blind 01 — GPT judges two anonymous sections
+name: Acycle blind 01 — Astra max judges two anonymous sections
 on:
   push:
-    branches: [test/acycle-blind01-20261209]
+    branches: [test/acycle-blind01-astra-20261209]
     paths:
       - .github/workflows/acycle-gpt-blind01.yml
       - harness/validation/openai-matlab/blind01/**
@@ -38,6 +38,7 @@ jobs:
         run: |
           set -eu
           cd harness/validation/openai-matlab
+          node --test blind01/budget.test.mjs
           npm ci --no-audit --no-fund
           node node_modules/@deepseek-ai/dsh-subprocess-local/scripts/ensure-spawn-helper.mjs
           python prepare-ci.py "$RUNNER_TEMP/acycle-ci"
@@ -82,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.blind.outcome == 'success' || steps.blind.outcome == 'failure') }}
         with:
-          name: acycle-blind01-${{ github.run_id }}
+          name: acycle-blind01-astra-${{ github.run_id }}
           path: ${{ runner.temp }}/blind-public/
           retention-days: 1
           if-no-files-found: warn

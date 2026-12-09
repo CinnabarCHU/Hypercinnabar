@@ -46,15 +46,21 @@ def main(private,public):
             if isinstance(ids,dict):cited.update(v for v in ids.values() if isinstance(v,str))
     wire_path=private/"wire.jsonl"; wire=[json.loads(x) for x in wire_path.read_text().splitlines() if x] if wire_path.is_file() else []
     responses={w["id"]:w.get("status",0) for w in wire if w["kind"]=="response"}
+    served={}
+    for w in wire:
+        if w["kind"]=="served":served[w["id"]]=w
     req=[w for w in wire if w["kind"]=="request"]; settings=[]
     for w in req:
         ts=w.get("tool_schemas",[]); settings.append({"host":w["host"],"path":w["path"],"model":w.get("model"),"effort":w.get("reasoning_effort"),
-            "status":responses.get(w["id"],0),"tool_names":[t["name"] for t in ts],"strict_false":all(t.get("strict") is False for t in ts)})
+            "status":responses.get(w["id"],0),"served":{k:v for k,v in served.get(w["id"],{}).items() if k not in ("id","kind")},
+            "tool_choice":w["tool_choice"],"budget_reason":w["budget_reason"],"counts_before":w["counts_before"],"max_output_tokens":w["max_output_tokens"],"tool_names":[t["name"] for t in ts],"strict_false":all(t.get("strict") is False for t in ts)})
     reserved={"bash","shell","powershell","web_fetch","web_search","terminal","pty","exec"}
     # Only published Acycle tools and the usual local SDK helpers are permitted.
     allowed_helpers={"working_directory","present","read_image","skill"}
-    policy=bool(settings) and all(w["host"]=="api.openai.com" and w["path"]=="/v1/responses" and w["model"]=="gpt-6.2-sol" and w["effort"]=="xhigh"
+    policy=bool(settings) and all(w["host"]=="api.openai.com" and w["path"]=="/v1/responses" and w["model"]=="gpt-6.2-astra" and w["effort"]=="max"
         and w["strict_false"] and all(n not in reserved and (n.startswith("acycle_") or n in allowed_helpers) for n in w["tool_names"]) for w in settings)
+    forced=[i for i,w in enumerate(settings) if w["budget_reason"] and 200<=w["status"]<300]
+    policy=policy and len(settings)<=24 and len(forced)<=1 and (not forced or forced==[len(settings)-1]) and all(not w["budget_reason"] or w["tool_choice"]=="none" for w in settings)
     save("wire-settings.json",settings);trace=rec["tool_trace"];save("tool-trace.json",trace)
     source={n:h for n,h in rec.get("fixture_sha256",{}).items() if n.endswith(".csv")}
     runs={}; notes=[]; used=0
@@ -89,8 +95,9 @@ def main(private,public):
                     shutil.copyfile(fig,out/"outputs"/fig.name)
         except (KeyError,ValueError,OSError,StopIteration) as exc:notes.append(rid+": "+str(exc)[:240])
     save("runs-index.json",runs)
-    meta={k:rec[k] for k in ("status","started_utc","finished_utc","sdk","plugin_sha256","session_id","tool_budget","final_turns","finish_reason","fixture_sha256","prompt_sha256","answer_sha256","diagnostic","stop") if k in rec}
+    meta={k:rec[k] for k in ("status","started_utc","finished_utc","sdk","plugin_sha256","session_id","model","reasoning_effort","tool_budget","final_turns","finish_reason","fixture_sha256","prompt_sha256","answer_sha256","diagnostic","stop") if k in rec}
     meta.update(run_id=os.environ.get("GITHUB_RUN_ID"),commit=os.environ.get("GITHUB_SHA"),artifact_retention_days=1,wire_verified=policy,
+        submission_mode=("reserved_same_session" if forced else "natural_same_session") if rec.get("status")=="answered" else "no_final",
         openai_requests=len(req),http_2xx=sum(200<=w["status"]<300 for w in settings),tool_calls=len(trace),tool_errors=sum(bool(c.get("error")) for c in trace),
         submission_parsed=sub is not None,cited_runs_with_witness=sorted(rid for rid,r in runs.items() if rid in cited and r["witness"]),
         witness_notes=notes,truth_available_to_runner=False,raw_session_logs_exported=False)
