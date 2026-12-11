@@ -73,21 +73,13 @@ def summarize_mtm(q,with_filter):
    return dict(count=len(ids),positions=[r(f[i,0]) for i in ids[:limit]],truncated=bool(len(ids)>limit))
   res.update(maxima=extrema(f[:,1]),minima=extrema(-f[:,1]),envelope_maxima=extrema(f[:,2]),filtered_sha256=hfile(q/'filtered.csv'))
  return res
-def mw_env():
- env={k:v for k,v in os.environ.items() if k in ('PATH','HOME','TMPDIR','TMP','TEMP','LD_LIBRARY_PATH','LANG','USER','LOGNAME','DISPLAY','MLM_LICENSE_FILE','XDG_CACHE_HOME','XDG_RUNTIME_DIR','MW_BATCH_LICENSING_ONLINE') or k.startswith(('MATLAB_','MW_','MLM_'))}
- for k in ('OPENAI_API_KEY','DEEPSEEK_API_KEY','GH_TOKEN','GITHUB_TOKEN'):assert k not in env
- return env
-def matquote(x):return "'"+str(x).replace("'","''")+"'"
 class Worker:
  def __init__(self,priv,rt):
   self.priv=priv;self.rt=rt;self.idx=0
-  self.log=(priv/'matlab-private.txt').open('wb');env=mw_env()
-  cmd="addpath("+matquote(P(__file__).resolve().parent)+");cip_worker("+matquote(priv)+","+matquote(rt)+");"
-  self.proc=subprocess.Popen([str(P(os.environ['GITHUB_WORKSPACE'])/'.ci-mathworks/dist/bin/glnxa64/run-matlab-command'),cmd],env=env,stdin=subprocess.DEVNULL,stdout=self.log,stderr=subprocess.STDOUT)
+  if not (priv/'READY').is_file():raise RuntimeError('numerical preflight missing')
  def wait(self,p,timeout):
   until=time.monotonic()+timeout
   while not p.is_file():
-   if self.proc.poll() is not None:raise RuntimeError('MATLAB worker exited early')
    if time.monotonic()>until:raise TimeoutError('MATLAB worker timed out')
    time.sleep(.3)
  def run(self,n,v,source,arr,unit,pub,rid):
@@ -109,9 +101,6 @@ class Worker:
   return spec
  def close(self):
   (self.priv/'STOP').touch()
-  try:self.proc.wait(timeout=7)
-  except subprocess.TimeoutExpired:self.proc.terminate()
-  self.log.close()
 def provider(body,key,receipt):
  # No request fields accept provider-hosted tools, URLs, remote files or user-chosen destinations.
  # All model input images use data URIs; redirects are not followed.
@@ -136,7 +125,7 @@ def provider(body,key,receipt):
  finally:conn.close()
 SCHEMA="""Return just one JSON object with keys: duration_kyr (central, or null), duration_range_kyr ([low,high] or null), preserved_duration_kyr (if defensible), levels (each {z,relative_kyr,range_kyr,absolute_Ma}, null allowed), hiatus (list of {location,missing_kyr,confidence} or []), imprint (ratings/observations), c23r_duration_kyr (if applicable), eccentricity_extrema (if applicable), evidence (list of short public claims with measured numbers and matching tool run_ids), competing_explanation, limitations. Respect the specified relative-age origin and direction. A lack of independent constraints may justify nulls. Do not invent tools or precision. Keep explanations concise."""
 def run(d,rt,priv,pub):
- key=os.environ['DEEPSEEK_API_KEY'];priv.mkdir();stage=priv/'export';stage.mkdir()
+ key=os.environ['DEEPSEEK_API_KEY'];stage=priv/'export';stage.mkdir()
  b=read(d/'brief.json')
  if any(hfile(d/n)!=v for n,v in b['hashes'].items()):raise ValueError('input changed')
  receipt=dict(status='starting',model=MODEL,case=os.environ.get('CASE_ID'),numerical_release_sha256='c407bda69e35d88cf1392f9da4472f27bd9a3fa0aca2da6dcc7ae1bcb76355f2',input_hashes=b['hashes'],participant_brief_sha256=hfile(d/'brief.json'),tool_budget=TOOL_CAP,provider_calls=[],events=[],fresh_session=str(uuid.uuid4()),answer_sha256=None)

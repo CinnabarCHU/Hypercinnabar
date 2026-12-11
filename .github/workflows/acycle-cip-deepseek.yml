@@ -27,6 +27,12 @@ jobs:
           if [ "$AVAILABLE" != true ]; then echo "DeepSeek Actions secret is not configured"; exit 1; fi
           echo "DeepSeek Actions secret is configured"
           if test -f harness/validation/cip-offline/run.py; then echo 'ready=yes' >> "$GITHUB_OUTPUT"; else echo 'ready=no' >> "$GITHUB_OUTPUT"; fi
+      - name: Verify the requested DeepSeek model is available without sending any data
+        if: steps.check.outputs.ready == 'yes'
+        working-directory: harness/validation/cip-offline
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 || secrets.DEEPSEEK_API_KEY }}
+        run: python3 doctor.py --models
   trial:
     needs: gate
     if: needs.gate.outputs.ready == 'yes'
@@ -59,7 +65,27 @@ jobs:
           ref: 37b454c384483087929a3d652be474ba585a9659
           path: .ci-mathworks
           persist-credentials: false
-      - name: Start restricted case worker and run an independent DeepSeek session
+      - name: Start and validate MATLAB in a step without an API credential
+        working-directory: harness/validation/cip-offline
+        env:
+          MW_BATCH_LICENSING_ONLINE: 'true'
+        run: |
+          set -eu
+          umask 077
+          test -z "${DEEPSEEK_API_KEY:-}" && test -z "${OPENAI_API_KEY:-}"
+          mkdir "$RUNNER_TEMP/cip-private"
+          mw="$GITHUB_WORKSPACE/.ci-mathworks/dist/bin/glnxa64/run-matlab-command"
+          chmod +x "$mw"
+          nohup "$mw" "addpath('$GITHUB_WORKSPACE/harness/validation/cip-offline'); cip_worker('$RUNNER_TEMP/cip-private','$RUNNER_TEMP/cip-runtime');" </dev/null >"$RUNNER_TEMP/cip-private/startup-log" 2>&1 &
+          m_pid=$!
+          for (( i=0; i<140; i++ )); do
+            if test -s "$RUNNER_TEMP/cip-private/READY"; then echo 'Released numerical adapter is ready'; exit 0; fi
+            if ! kill -0 "$m_pid" 2>/dev/null; then echo 'MATLAB startup stopped before a provider was contacted'; python doctor.py "$RUNNER_TEMP/cip-private/startup-log"; exit 1; fi
+            sleep 1
+          done
+          python doctor.py "$RUNNER_TEMP/cip-private/startup-log"
+          exit 1
+      - name: Run DeepSeek using the already-running isolated MATLAB worker
         id: run
         working-directory: harness/validation/cip-offline
         env:
@@ -68,7 +94,6 @@ jobs:
         run: |
           set -eu
           umask 077
-          chmod +x "$GITHUB_WORKSPACE/.ci-mathworks/dist/bin/glnxa64/run-matlab-command"
           python run.py "$RUNNER_TEMP/cip-input" "$RUNNER_TEMP/cip-runtime" "$RUNNER_TEMP/cip-private" "$RUNNER_TEMP/cip-public"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.run.outcome == 'success' || steps.run.outcome == 'failure') }}
