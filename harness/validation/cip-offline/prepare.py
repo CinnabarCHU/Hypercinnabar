@@ -87,18 +87,19 @@ def runtime(d):
   manifest=json.loads(z.read('manifest.json'))['files']
   for n,x in manifest.items():
    numerical=n.startswith('menu/upstream/master/code/seriesanalysis/') and n.endswith('.m')
+   gui=n=='menu/upstream/master/code/guicode/RobotGUI.m'
    wheel=n=='packages/acycle_deepseek-0.7.2-py3-none-any.whl'
-   if not (numerical or wheel):continue
+   if not (numerical or gui or wheel):continue
    b=z.read('objects/'+x['sha256']);assert sha(b)==x['sha256']
-   if numerical:
-    q=d/'upstream'/'code'/'seriesanalysis'/P(n).relative_to('menu/upstream/master/code/seriesanalysis')
+   if numerical or gui:
+    q=d/'upstream'/P(n).relative_to('menu/upstream/master')
     q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(b)
    else:
     with ZipFile(io.BytesIO(b)) as w:
      target=d/'adapter';target.mkdir(exist_ok=True)
      for f in w.namelist():
-      if f.startswith('acycle_deepseek/matlab/') and f.count('/')==2 and f.endswith('.m'):(target/P(f).name).write_bytes(w.read(f))
- assert (d/'adapter/acycle_batch.m').is_file() and (d/'upstream/code/seriesanalysis/redconfML.m').is_file()
+      if f.startswith('acycle_deepseek/matlab/') and f.count('/')==2 and (f.endswith('.m') or f.endswith('/source_registry.json')):(target/P(f).name).write_bytes(w.read(f))
+ assert all((d/p).is_file() for p in ('adapter/acycle_batch.m','adapter/source_registry.json','upstream/code/seriesanalysis/redconfML.m','upstream/code/guicode/RobotGUI.m'))
 if __name__=='__main__':
  k,d,r=sys.argv[1:];prepare(k,P(d));runtime(P(r))
  print('Verified participant inputs and numerical runtime; no provider credential used.')

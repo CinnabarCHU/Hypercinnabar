@@ -95,7 +95,9 @@ class Worker:
   request={'operation':'analyze','input_path':str(source),'output_dir':str(out),'acycle_root':str(self.rt/'upstream'),'parameters':par}
   dump(q/'request.json',request);(q/'GO').touch()
   self.wait(q/'DONE',200);outcome=(q/'DONE').read_text()
-  if outcome!='ok':raise ValueError('MATLAB:'+outcome)
+  if outcome!='ok':
+   if any(x in outcome for x in ('fileread','cannotOpenFile','FunctionMissing','Shadowed','UndefinedFunction')):raise RuntimeError('MATLAB infrastructure failure')
+   raise ValueError('MATLAB:'+outcome)
   spec=summarize_mtm(out,n=='bandpass');spec.update(nfft=nfft,dt=r(dt),n_observed=len(arr))
   for f in ['spectrum_robust.csv']+(['filtered.csv'] if n=='bandpass' else []):shutil.copyfile(out/f,pub/(rid+'_'+f))
   return spec
