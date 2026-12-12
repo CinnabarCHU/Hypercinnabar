@@ -15,8 +15,10 @@ if strcmp(q.action,'run')
     ctx=acgui.state(main);
     ctx.data_name=char(a,b);ctx.unit='kyr';ctx.unit_type=2;
     ctx.MonZoom=1;ctx.main_unit_selection=0;ctx.lang_choice=0;
-    ctx.lang_id={'menu129','main34','main23','main21','main24','main12','wave28','wave24','wave19','wave26','wave21'};
-    ctx.lang_var={'Wavelet coherence','Unit','Depth','Time','Value','Series','Cross-wavelet','Reuse WTC coefficients','Y ticks','Use positive numbers','Wavelet'};
+    base=fileparts(fileparts(mfilename('fullpath')));
+    labels=readtable(fullfile(base,'runtime','acycle','upstream','master','code','bin','langdict.xlsx'),'VariableNamingRule','preserve');
+    ctx.lang_id=labels.ID;
+    ctx.lang_var=table2cell(labels(:,2));
     if ~isfield(ctx,'sortdata'),ctx.sortdata=0;end
     if ~isfield(ctx,'val1'),ctx.val1=1;end
     if ~isfield(ctx,'path_temp'),ctx.path_temp=tempdir;end
