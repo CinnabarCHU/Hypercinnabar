@@ -407,7 +407,12 @@ function digest=hashFile(path)
 fid=fopen(path,'rb'); assert(fid>=0,'Harness:Read','Cannot read source/input.');
 cleanup=onCleanup(@()fclose(fid)); %#ok<NASGU>
 bytes=fread(fid,Inf,'*uint8'); md=java.security.MessageDigest.getInstance('SHA-256');
-md.update(bytes); digest=lower(reshape(dec2hex(typecast(md.digest(),'uint8'),2)',1,[]));
+% ac_pwd.txt is empty in the pinned tree. update([]) selects Java's
+% scalar byte overload on R2024b. A fresh digest already hashes empty input.
+if ~isempty(bytes)
+    md.update(typecast(bytes(:),'int8'));
+end
+digest=lower(reshape(dec2hex(typecast(md.digest(),'uint8'),2)',1,[]));
 end
 
 function tf=samePath(first,second)

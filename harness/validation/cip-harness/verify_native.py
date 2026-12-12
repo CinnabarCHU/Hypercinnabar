@@ -20,6 +20,11 @@ def verify(root):
                                   input=json.dumps(request), text=True, capture_output=True)
             result = json.loads(proc.stdout)
             if proc.returncode:
+                # Only this fixed synthetic preflight runs here, before secrets exist.
+                for log in ws.glob('.acycle/runs/*/outputs/matlab.log'):
+                    for line in log.read_text(errors='replace').splitlines():
+                        if 'Error in ' in line or ('acycle_native' in line and 'line ' in line):
+                            print(line[:180])
                 raise RuntimeError(str(result.get('error', 'bridge failed'))[:500])
             return result
 

@@ -264,7 +264,9 @@ def test_real_stdio_exposes_registered_resources_without_api_or_matlab(tmp_path)
     ]
     env = dict(os.environ)
     env.pop("DEEPSEEK_API_KEY", None)
-    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
+    # Test the package pytest actually imported. In a wheel check the overlay's
+    # src directory alone lacks the modules supplied by the pinned upstream.
+    env["PYTHONPATH"] = str(Path(artifacts.__file__).resolve().parents[1])
     proc = subprocess.run([sys.executable, "-m", "acycle_deepseek.mcp", "--workspace", str(tmp_path)],
                           input="\n".join(json.dumps(item) for item in requests) + "\n",
                           text=True, capture_output=True, env=env, timeout=30, check=True)
