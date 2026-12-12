@@ -3,7 +3,7 @@ import json,os,http.client
 from pathlib import Path
 spec=json.loads(Path('wtc-schema.json').read_text())
 d=Path('wtc-evidence')
-data=json.loads((d/'case1.json').read_text())
+data=spec['rendered'] if 'rendered' in spec else json.loads((d/'case1.json').read_text())
 key=os.environ.get('DEEPSEEK_API_KEY')
 if not key:print('Model unavailable');raise SystemExit
 tools=[dict(type='function',function=dict(name=n,description=spec[a],parameters=spec[b])) for n,a,b in (
