@@ -31,7 +31,7 @@ def read_xy(ws,n):
     if len(rows)<3 or len(rows)>20000:raise ValueError('数据长度异常：'+n)
     return rows,digest(b)
 def emit(ws,n,b):
-    if re.fullmatch(r'[a-z0-9_]+-WTC-[0-9TZ-]+[a-f0-9]{12}\.(?:png|svg|mat)',n):
+    if re.fullmatch(r'[a-z0-9_]+-WTC-[0-9TZ-]+[a-f0-9]{12}\.(?:png|svg|mat|csv)',n):
         f=ws/n
         if f.is_symlink():raise ValueError('Output cannot be a symlink')
     else:f=safe(ws,n)

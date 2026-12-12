@@ -1,25 +1,26 @@
-Acycle Agent Toolkit · Light 0.7.2-demo.2
-在 DeepSeek Harness 中选择 Acycle WTC Demo 2，新建一个会话。
-上台前可以双击 Open-Acycle.command 预热 MATLAB，先让观众看工作区中有哪些文件。
+Acycle Agent Toolkit · Light 0.7.2-demo.3
+在 DeepSeek Harness 新建 Acycle WTC Demo 3 会话。可先用 Open-Acycle.command 预热。以下每个「」是一条单独消息。
 
-第一句｜下载与导入
-请在 Acycle 中找到 LR04，并从下面这个 NOAA 链接下载中国石笋 δ¹⁸O，把两条记录放到 Acycle 工作区，打开 Acycle 刷新文件列表。先告诉我数据情况，暂时不要预处理。
-https://www.ncei.noaa.gov/pub/data/paleo/speleothem/asia/china/cheng2016composite-noaa.txt
+1｜取数（可选；主例支持直接从第 2 步开始）
+「请从 Acycle 找到 LR04，再从下面的 NOAA 链接下载中国石笋 δ¹⁸O，导入并刷新 Acycle 工作区，告诉我覆盖区间。先别预处理。
+https://www.ncei.noaa.gov/pub/data/paleo/speleothem/asia/china/cheng2016composite-noaa.txt」
 
-第二句｜让它发现需要预处理
-请对刚下载的中国石笋和 LR04 做小波相干分析，在 Acycle 中展示，并把 SVG 发给我。
+2｜让助手准备好，再把控制权交给我
+「我准备对中国石笋和 LR04 做小波相干，请先在 Acycle 里展示参数，先不要计算，等我改完。请告诉我默认值和你改了什么。」
+首次出现预处理问题，选“交给 DeepSeek 处理（推荐）”。观察文件列表、新增的两列数据和已经填好的参数窗。此时没有开始 WTC。
+想改走人工预处理：选“我自己在 Acycle 中处理”，按 README 的网格要求准备文件，再说「我处理好了。请使用我的石笋.txt 和我的LR04.txt，核对时间轴，先打开参数窗，等我确认再计算。」请替换为真实文件名。
 
-演示 A｜在提问中选择“交给 DeepSeek 处理（推荐）”
-看左侧依次增加原始数据、合并同龄点的记录、裁剪结果和 1 kyr 共用网格上的两条记录。观察 WTC 图和聊天里的 PNG、SVG。对照值：18–24 kyr 且周期 ≤ COI 的格点中位 R² 约 0.645。此数值不代表整个频带显著。
+3｜编辑与执行
+建议把 MC pairs 300 改成 500，Min 4 改成 8，Phase R² ≥ 0.70 改成 0.65。改完按 Tab，保留参数窗口。
+可选：「只读一下我在参数窗改了什么，先别运行。」
+「我改好了，按窗体当前参数执行，算完关闭参数窗，保留结果图，把 SVG 发我。」
+应看到参数窗关闭、WTC 与 XWT 图窗保留。聊天里有图像预览和附件。修改的是箭头显示门槛，不是显著性置信度。
 
-演示 B｜改选“我自己在 Acycle 中处理”
-用 Acycle 或自己的方法生成两份无表头的两列 txt，0 到 640 ka，每隔 1 kyr 一行（641 行）。放在本包 workspace 目录下，再发：
-我处理好了。请使用“我的石笋.txt”和“我的LR04.txt”，先核对时间轴，再继续执行小波相干。
-文件名换为实际名称。顺序为第一条石笋，第二条 LR04；未指定时取 README 中的两个默认文件名。
+4｜在 MATLAB 的 WTC 热图上点选，再回同一个会话
+依次点击 (355 ka, 23 kyr)、(400 ka, 23 kyr)、(400 ka, 41 kyr)、(440 ka, 41 kyr)，大致即可。看见 A–D 再提问。右键撤销上一个，Shift + 左键清空。
+「请读我点的 A、B、C、D，给我标记过的 SVG。400 ka 左右是从 23 转到 41 kyr 吗？请对照 355、400、440 ka 两个尺度的 R²，区分观测和可能的机制。」
+追问：「时间从老到新该怎么读？比较 400 ka 两个频带各自前后 20 kyr 的读数，这个结论稳吗？」
+继续：「保留标记，把周期范围改成 10–100 kyr，关掉相位箭头，用 turbo 重新发图。」
 
-选做｜继续对话
-请把刚才的结果改成 10–100 kyr，关掉相位箭头，改用 turbo，重新发图。
-请列出当前 Acycle 工作区里有哪些数据，说明哪些是原始数据、哪些是预处理结果。
-
-新一轮演示：重复运行会复用已验证的数据。要重新展示提问，请在退出 App 和本包 MATLAB 后备份工作区和 state；最简单是用 Remove.command 移除这个演示插件，再用原始 ZIP 解压到一个全新目录安装。不要覆盖旧目录。
-
+关掉 WTC 图或 MATLAB 会失去实时点选。重算会切换到最新结果，建议先索取标记图。旧图不能替代当前分析。
+重复演示会复用已核验的输入。彻底复位：先退出 App 和本包 MATLAB，Remove.command 移除这个插件，再解压原始 ZIP 到全新目录安装。不要覆盖旧目录。

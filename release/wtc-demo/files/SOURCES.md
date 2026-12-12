@@ -1,4 +1,4 @@
-# Light 0.7.2-demo.2 | 数据、方法与软件来源
+# Light 0.7.2-demo.3 | 数据、方法与软件来源
 
 ## 数据来源与配对
 
@@ -12,11 +12,17 @@
 
 首次运行由桌面实际计算，不从示意图或预存矩阵取结果。选择 Grinsted 方法和 300 对红噪声模拟；黑色等值线为点位 95% 显著性，非全图多重检验校正。默认相位箭头只绘制于 R² ≥ 0.7 处。COI 边缘区需谨慎。横轴向右年龄增大。箭头由第一序列与第二序列的交叉小波相位给出；不要把年龄方向误读为正向时间。显示范围、箭头和配色不改变数值计算。
 
-工具报告的 median_R2 为当前示例整段、固定频带（LR04 × La04 倾角为 36–46 kyr，两组石笋例子为 18–24 kyr）、周期 ≤ COI 的所有时频格点中位数，不先按显著性筛选。coverage95 是这些格点中相干超过点位阈值的比例；phase_concentration 为相位单位向量的平均合向量长度。图上缩放不改变上述统计量。WTC.mat 包含 R2、age、period、phase（弧度）、coi、ratio95、band 和两个输入框名称。
+工具报告的 median_R2 为当前示例整段、固定频带（LR04 × La04 倾角为 36–46 kyr，两组石笋例子为 18–24 kyr）、周期 ≤ COI 的所有时频格点中位数，不先按显著性筛选。coverage95 是这些格点中相干超过点位阈值的比例。图上缩放不改变上述统计量。WTC.mat 包含 R2、age、period、phase（弧度）、coi、ratio95、band、输入名、parameters 和 points。
+
+## 点选的含义
+
+点选按最近年龄和最近对数周期取值。相位为 arg(W₁ × conj(W₂))，回报单位为度；MAT 矩阵以弧度保存。ratio95 为 R² 除以相应尺度的 AR(1) 逐点 95% 阈值，并非 p 值。near_threshold 为比值距 1 不超过约 5% 的提示，不是一项新的检验。within_coi 的判据为周期 ≤ 同年龄的 COI。at_23 与 at_41 在同一年龄分别取最近格点；band_18_24 与 band_36_46 在点选年龄 ±20 kyr 内对各自频带计算 COI 有效格点的中位 R² 和过线比例。相邻格点不独立，邻域也可能重叠。
+
+NOAA 原文记录了接段：384 ka 以前的既有材料和更老的三宝洞石笋在 384 ka 附近衔接；384–425 ka 使用 SB-14，425–444 ka 为 SB-12，444–462.2 ka 为 SB-58。对比跨越接段时应检验年代误差、基线和分辨率的影响。小波相干不是单条序列的小波功率。不可仅凭相干图认定轨道控制机制发生切换。
 
 ## 来源与改动
 
-基于 Acycle Harness Light 0.7.2-3（SHA-256 c407bda69e35d88cf1392f9da4472f27bd9a3fa0aca2da6dcc7ae1bcb76355f2）中 Acycle 3.1.1 与固定上游 dcba427。项目 https://github.com/CinnabarCHU/Hypercinnabar ，Acycle https://acycle.org/ 。保留原许可和代码头；见 LICENSE 和各源文件。本演示于 2026-12-12 增加专用桌面监听、参数化窗体、同窗重绘、同图导出及 Harness 附件支持。对 waveletGUI、wavecoh_readGUI 和 wavecoh_update_* 使用独立的演示副本，适配预填、含空格路径、窗体布局及图像图层。计算继续使用 Acycle 的 wtcML。
+基于 Acycle Harness Light 0.7.2-3（SHA-256 c407bda69e35d88cf1392f9da4472f27bd9a3fa0aca2da6dcc7ae1bcb76355f2）中 Acycle 3.1.1 与固定上游 dcba427。项目 https://github.com/CinnabarCHU/Hypercinnabar ，Acycle https://acycle.org/ 。保留原许可和代码头；见 LICENSE 和各源文件。本演示于 2026-12-12 增加专用桌面监听、参数化窗体、同窗重绘、同图导出及 Harness 附件支持。对 waveletGUI、wavecoh_readGUI 和 wavecoh_update_* 使用独立的演示副本，适配预填、含空格路径、窗体布局及图像图层。计算使用 Acycle 的 wtcML 演示副本；模拟次数、AR(1) 系数与 padding 必须相同才允许复用显著性缓存。审阅阶段不运行相干，执行阶段读取可编辑控件，选点和重绘共用计算后的矩阵。
 
 Grinsted, Moore & Jevrejeva (2004)，https://doi.org/10.5194/npg-11-561-2004 。
 Crosswavelet and wavelet coherence software were provided by A. Grinsted.
