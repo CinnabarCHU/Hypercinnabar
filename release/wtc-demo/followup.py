@@ -11,6 +11,11 @@ def run():
     import runpy
     replay=runpy.run_path(str(Path(__file__).parent/'files'/'demo.py'))
     replay['point_context'](data['evidence'])
+    # Same presentation.display_markdown format as the host, anonymized location.
+    run_id='20261212T071500Z-a1b2c3d4e5f6'
+    folder=f'/tmp/Acycle Demo/workspace/.acycle/runs/{run_id}/outputs'
+    display='\n\n'.join(('!' if k=='png' else '')+f'[{run_id}: {k}](<{folder}/WTC.{k}>)' for k in ['png','svg','mat'])
+    data['evidence']['presentation']={'display_markdown':display,'model_visual_inspection':False}
     spec = json.loads(Path('wtc-schema.json').read_text())
     messages = [{'role':'system', 'content':spec['prompt']},
         {'role':'user', 'content':'请先给我看中国石笋和 LR04 小波相干的参数。'},
@@ -47,7 +52,8 @@ def run():
     step('请读我点的 A、B、C、D，给我标记过的 SVG。400 ka 左右是从 23 转到 41 kyr 吗？请对照 355、400、440 ka 两个尺度的 R²，区分观测和可能的机制。','points',data['evidence'])
     reply=complete(False)['content'].strip()
     assert len(reply)>20 and not re.search(r'sk-|https?://|/home/|/Users/',reply,re.I)
-    report.update(reply=reply)
+    report.update(reply=reply,links_copied=display in reply,svg_preserved=folder+'/WTC.svg' in reply and 'sandbox:' not in reply)
+    print('Follow-up preserved marked SVG path:',report['svg_preserved'])
     (root/'interpretation.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
     print('Follow-up interpretation received:',len(reply))
 try:run()
