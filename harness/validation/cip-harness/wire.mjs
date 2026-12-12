@@ -24,7 +24,7 @@ globalThis.fetch=async function(input,init){
    seen=true
   }
   add(meta)
-  if(!summary&&(meta.model!=='deepseek-flash'||meta.effort!=='max'||meta.thinking!=='enabled'||meta.max_tokens!==131072))throw Error('Unexpected Harness model configuration')
+  if(!summary&&(meta.model!=='deepseek-flash'||meta.effort!=='max'||meta.thinking!=='enabled'))throw Error('Unexpected Harness model configuration')
   if(meta.tools&&(!meta.workflow||!meta.assignment_in_user||!meta.no_assignment_in_system||!meta.tools.includes('acycle_analyze')))throw Error('Harness integration preflight failed')
   const res=await send(input,init);add({id,kind:'http',status:res.status})
   return res

@@ -1,4 +1,4 @@
-name: CIP | DeepSeek Harness and Acycle | Max 128K
+name: CIP | DeepSeek Harness and Acycle | Max with Harness defaults
 on:
   push:
     branches: [test/cip-harness-max-20261212]

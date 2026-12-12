@@ -15,23 +15,15 @@ const python=join(root,'acycle-python'), plugin=join(root,'plugin/package/index.
 const prompt=await read(join(here,'prompts.json')), b=await read(join(root,'inputs/brief.json'))
 const key=process.env.DEEPSEEK_API_KEY
 if(!key || !/^[ABCDE]$/.test(id)) throw Error('missing configuration')
-// Trigger pressure at 1/8 of the native window. Scale the default tail (0.16)
-// by the threshold change (0.125 / 0.8) to keep the same tail/trigger fraction.
-const compactPolicy={auto:true,thresholdRatio:0.125,retainRatio:0.025}
+// Keep the built-in model catalog, generation limits and compaction policy.
+// The assessment provides its own tool surface but no model tuning except Max.
 const patch=[
- {id:'compaction-basic',config:compactPolicy},
- {id:'llm-deepseek',config:{reasoningEffort:'max',maxTokens:131072,models:[
-  {id:'deepseek-flash',name:'DeepSeek-V4.1-Flash',contextWindow:1048576,inputModalities:['text','image'],systemPromptUpdate:'in-history',toolUpdate:'addition-only'}
- ]}},
  ...['persistent-bash','persistent-pwsh','terminal-bash','terminal-pwsh','pty'].map(id=>({id,disabled:true})),
- {id:'agent-loop',config:{agents:[],maxParallelToolCalls:1}},
  {insert:[
   {id:'session-query',name:pkg('session-query-sqlite'),config:{path:':memory:',openAt:'never'}},
   {id:'web',name:pkg('web'),config:{searchProvider:'deepseek-search-api',fetchProvider:'deepseek-fetch-api'}},
-  {id:'web-deepseek-api',name:pkg('web-deepseek-api'),config:{count:5,searchBilling:'api-key',fetchBilling:'api-key',
-   searchBaseURL:'https://api.deepseek.com/v1/tools',searchApiKeyEnv:'DEEPSEEK_API_KEY',
-   fetchBaseURL:'https://api.deepseek.com/v1/tools',fetchApiKeyEnv:'DEEPSEEK_API_KEY'}},
-  {id:'tool-web',name:pkg('tool-web'),config:{search:true,fetch:true,searchTimeoutMs:60000,fetchTimeoutMs:60000}},
+  {id:'web-deepseek-api',name:pkg('web-deepseek-api')},
+  {id:'tool-web',name:pkg('tool-web')},
   {id:'acycle-skills',name:pkg('skill')},{id:'acycle-tool-skill',name:pkg('tool-skill')},
   {id:'acycle-present',name:pkg('tool-present')},
   {id:'acycle-matlab',name:url(plugin),config:{python,workspace:work,menuRoot,
@@ -51,10 +43,9 @@ const env={...process.env,CIP_WIRE:join(root,'wire.jsonl'),CIP_PROMPTS:join(here
  NODE_OPTIONS:[process.env.NODE_OPTIONS,'--import='+url(join(here,'wire.mjs'))].filter(Boolean).join(' ')}
 delete env.DSH_SYSTEM_PROMPT
 const harness=new DeepSeekHarness({dshHome:join(root,'dsh'),profile:'sdk-minimal',patches:[patchFile],cwd:work,processCwd:work,
- provider:'deepseek-official',model:'deepseek-flash',reasoningEffort:'max',maxTokens:131072,
- initializeTimeoutMs:120000,requestTimeoutMs:21600000,env})
+ provider:'deepseek-official',model:'deepseek-flash',reasoningEffort:'max',env})
 const log={case:id,sdk:(await read(require.resolve('@deepseek-ai/dsh-sdk-client/package.json'))).version,
- plugin_sha256:hash(await readFile(plugin)),inputs:b.hashes,compactPolicy,compactEvents:[],user,common_sha256:hash(prompt.common),
+ plugin_sha256:hash(await readFile(plugin)),inputs:b.hashes,compactEvents:[],contextWindows:[],user,common_sha256:hash(prompt.common),
  case_sha256:hash(prompt[id]),status:'starting',tools:[],usage:[],events:{},start:new Date().toISOString()}
 try{
  await harness.start()
@@ -64,6 +55,7 @@ try{
   if(n.method!=='session.event')return
   const {type,data}=n.params.event
   log.events[type]=(log.events[type]??0)+1
+  if(type==='request/context' && Number.isSafeInteger(data?.contextWindow))log.contextWindows.push(data.contextWindow)
   if(['compaction/start','compaction/summary','compaction/end'].includes(type)){
    log.compactEvents.push({type,afterStep:log.events['assistant/message']||0,afterTool:log.tools.length,failed:!!data?.error})
    console.log('compaction',type,log.events['assistant/message']||0,!!data?.error)
@@ -110,5 +102,5 @@ await mkdir(publicDir)
 await writeFile(join(publicDir,id+'.json'),data)
 const calls=wires.filter(e=>e.kind==='model'&&!e.summary)
 console.log('Route checks:',calls.length,'requests,',wires.filter(e=>e.kind==='http'&&e.status===200).length,'HTTP 200')
-if(!calls.length||!calls[0].workflow||!calls[0].assignment_in_user||!calls[0].no_assignment_in_system||calls.some(r=>r.effort!=='max'||r.max_tokens!==131072)||log.finish!=='completed')process.exitCode=1
+if(!calls.length||!calls[0].workflow||!calls[0].assignment_in_user||!calls[0].no_assignment_in_system||calls.some(r=>r.effort!=='max'||r.thinking!=='enabled'||!Number.isSafeInteger(r.max_tokens))||log.finish!=='completed')process.exitCode=1
 
