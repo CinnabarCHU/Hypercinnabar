@@ -57,11 +57,13 @@ except RunError as err:
     print(str(err)[:380],flush=True)
     if 'wtcthreshold' not in str(err): raise
     receipt['stock_phase']='undefined wtcthreshold'; save()
-    # Keep the stock installation intact. Only change the phase toggle.
-    style['plot_phase']=0
-    g=draw(); receipt['stock_without_phase']=g['completion']
+    # Reuse the immutable analyzer journal. Only the plotter changes in this disposable test copy.
+    f=Path('matlab/+acmaster/+WaveletCoherence/plotter.m')
+    shutil.copyfile(f,rt/'menu'/f)
+    g=draw()
+    receipt['test_branch_phase']=g['completion']
 save()
 for name,f in g['artifacts'].items():
     if name.startswith('figure_'): shutil.copyfile(f,out/Path(f).name)
-assert len(list(out.glob('figure_*.png')))>=1
+assert len(list(out.glob('figure_*.png')))>=2 and g['completion']=='done'
 print('Menu plot receipt',receipt)

@@ -10,7 +10,7 @@ function r = execute(p)
 handles=struct('unit',p.unit,'unit_type',p.unit_type,'lang_choice',0,'main_unit_selection',0,'MonZoom',1);
 handles.lang_id={'menu129','wave28','main34','main23','main21','main24','main12'};
 handles.lang_var={'Wavelet coherence','Cross-wavelet','Unit','Depth','Time','Value','Series'};
-handles.figwave=figure('Name','Acycle: Wavelet coherence','Color','white');
+handles.figwave=figure('Name','Acycle: Wavelet coherence','Color','white','Units','normalized');
 handles.waveletGUIfig=handles.figwave;
 plot_series = p.plot_series;
 plot_swap = p.plot_swap;
@@ -21,6 +21,9 @@ plot_colormap = p.plot_colormap;
 plot_flipx = p.plot_flipx;
 plot_flipy = p.plot_flipy;
 plot_phase = p.plot_phase;
+% The upstream WTC drawing script reads this variable in the caller's workspace.
+% Match the Acycle dialog's 0.7 display threshold (distinct from significance).
+wtcthreshold = .7; %#ok<NASGU>
 plot_coi = p.plot_coi;
 plot_sl = p.plot_sl;
 plot_log2pow = p.plot_log2pow;
@@ -44,10 +47,15 @@ ArrowHeadSize=p.result.ArrowHeadSize;
 sigmax=p.result.sigmax;
 sigmay=p.result.sigmay;
 method_sel=2;
-handles.figxwt=figure('Name','Acycle: Cross-wavelet','Color','white');
+handles.figxwt=figure('Name','Acycle: Cross-wavelet','Color','white','Units','normalized');
 %% Copied from mingsongli/acycle@dcba4279168745b563e0535b954297023dd62fc7 code/package/wavelet/wavecoh_readGUI.m:L315-L315
 xlim = [min(datax),max(datax)];
 %% End copied source
 wavecoh_update_plots;
+% The GUI's fractional screen rectangle can be subpixel on headless workers.
+if ~usejava('desktop')
+    set([handles.figwave handles.figxwt],'Units','pixels','Position',[80 80 1200 750]);
+    drawnow;
+end
 r=[];
 end
