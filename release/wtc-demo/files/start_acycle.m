@@ -4,6 +4,7 @@ root=fileparts(mfilename('fullpath'));
 state=fullfile(root,'state');
 cfg=jsondecode(fileread(fullfile(state,'settings.json')));
 assert(strcmp(root,cfg.root),'The demo moved. Reinstall it in its new folder.');
+cd(root); % Avoid a checkout or another installation shadowing the packaged entry points.
 addpath(fullfile(root,'runtime','acycle')); setup_acycle;
 addpath(fullfile(root,'desktop'));
 setenv('ACYCLE_LOG_DIR',fullfile(state,'journals'));

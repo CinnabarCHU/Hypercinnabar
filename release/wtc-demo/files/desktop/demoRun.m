@@ -30,7 +30,7 @@ else
     ui=getappdata(main,'DemoUI');
     assert(isscalar(ui)&&isgraphics(ui),'Run a demo first. The parameter window was closed.');
 end
-handles=guidata(ui);dataset=getappdata(ui,'DemoDataset');
+handles=acgui.state(ui);dataset=getappdata(ui,'DemoDataset');
 assert(get(handles.popupmenu1,'Value')==2,'Choose Grinsted WTC or start a new demonstration.');
 assert(isfield(handles,'Rsq')&&isgraphics(handles.figwave),'The WTC figure was closed. Start a new demo.');
 if strcmp(q.action,'restyle')
@@ -39,7 +39,7 @@ if strcmp(q.action,'restyle')
     handles.wavehastorerun=0;
     demoRead;
     demoPlots;
-    guidata(ui,handles);
+    acgui.state(ui,handles);
 end
 wtc=handles.figwave; cross=handles.figxwt;
 if isgraphics(cross)

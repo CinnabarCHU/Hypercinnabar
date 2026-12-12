@@ -7,7 +7,7 @@ while ~isfile(fullfile(dirroot,'state','client.done')) && toc(elapsed)<900
 end
 assert(isfile(fullfile(dirroot,'state','client.done')),'Client timeout');
 assert(isfile(fullfile(dirroot,'state','client.ok')),'Client failed; inspect the bridge log');
-fig=getappdata(main,'DemoUI');h=guidata(fig);
+fig=getappdata(main,'DemoUI');h=acgui.state(fig);
 assert(strcmp(fig.Visible,'on') && strcmp(h.figwave.Visible,'on') && strcmp(h.figxwt.Visible,'on'));
 assert(h.popupmenu1.Value==2 && h.checkbox3.Value==0);
 assert(strcmp(h.edit3.String,'10') && strcmp(h.edit4.String,'100'));

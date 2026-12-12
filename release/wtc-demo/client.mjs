@@ -34,7 +34,7 @@ async function call(args){
   const svg=await readFile(v.artifacts.svg)
   assert.ok(v.presentation.files.some(f=>f.key==='svg' && f.attachment.id===digest(svg)))
   assert.ok(v.presentation.display_markdown.includes('WTC.svg') && v.presentation.display_markdown.includes('WTC.png'))
-  assert.ok(svg.includes('<svg') && svg.includes('<path') || svg.includes('<polyline'))
+  assert.ok(svg.includes('<svg') && (svg.includes('<path') || svg.includes('<polyline')))
   return v
  }finally{toolSet.dispose()}
 }
@@ -44,6 +44,8 @@ try{
  assert.ok(ctx.tools.schemas().some(t=>t.name==='acycle_wtc_demo'))
  for(let i=0;i<480;i++){if(await access(join(state,'desktop.json')).then(()=>true,()=>false))break;await wait(1000)}
  const plan=JSON.parse(await readFile('wtc-plan.json'))
+ const c=await call({action:'run',dataset:'china'})
+ assert.ok(c.n===641 && Math.abs(c.median_R2-.9003507)<1e-5)
  const a=await call(plan.args)
  assert.ok(a.n===2601 && Math.abs(a.median_R2-.8632489)<1e-5 && a.arrows)
  await mkdir(evidence,{recursive:true})
@@ -51,6 +53,8 @@ try{
  const b=await call({action:'restyle',min_period:10,max_period:100,palette:'turbo',arrows:false})
  assert.equal(b.figure,a.figure);assert.equal(b.window,a.window);assert.equal(b.median_R2,a.median_R2)
  assert.equal(b.min_period,10);assert.equal(b.max_period,100);assert.equal(b.arrows,false)
+ const last=await call({action:'export'})
+ assert.equal(last.figure,a.figure);assert.equal(last.arrows,false)
  await copyFile(b.artifacts.png,join(evidence,'restyle.png'))
  await writeFile(join(evidence,'verification.json'),JSON.stringify({model:plan.mode,first:a.median_R2,sameWindow:true,svgMatched:true,preview:true,attachmentSink:'controlled'},null,2))
  await writeFile(join(state,'client.ok'),'1')
