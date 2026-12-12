@@ -1,9 +1,11 @@
-"""Typed local WTC transport. No network libraries or model credentials needed."""
+"""Typed local WTC transport. Only study.obtain downloads the pinned NOAA record."""
 import os, sys, json, uuid, subprocess, time, hashlib, fcntl
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).absolute().parent.resolve()
 STATE=ROOT/'state'
+import runpy
+study=runpy.run_path(str(ROOT/'study.py'))
 def read(p):return json.loads(p.read_text(encoding='utf8'))
 def write(p,data):
     temp=p.with_suffix('.tmp')
@@ -14,8 +16,8 @@ def validate(a):
     a=dict(a);action=a.setdefault('action','run')
     if action not in ('run','restyle','export'):raise ValueError('Unknown demo action')
     if action=='run':
-        dataset=a.setdefault('dataset','lr04')
-        if dataset not in ('lr04','china'):raise ValueError('Use lr04 or china')
+        dataset=a.setdefault('dataset','china_lr04')
+        if dataset not in ('lr04','china','china_lr04'):raise ValueError('Use lr04, china or china_lr04')
         for k,v in dict(min_period=8 if dataset=='lr04' else 4,max_period=128,palette='parula',arrows=True,coi=True,significance=True).items():
             a.setdefault(k,v)
     else:
@@ -60,14 +62,14 @@ def check_inputs(ws):
         p=ws/name
         if p.is_symlink() or not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest()!=h:
             raise ValueError('Demo input missing or changed: '+name)
-def perform(cfg,ws,a):
-    folder=start(cfg,a['action']=='run')
+def perform(cfg,ws,a,prep=None):
+    folder=start(cfg,a['action'] in ('run','refresh'))
     rid=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ-')+uuid.uuid4().hex[:12]
     run=ws/'.acycle'/'runs'/rid;out=run/'outputs'
     if not out.resolve().is_relative_to(ws):raise ValueError('Unsafe output directory')
     out.mkdir(parents=True,exist_ok=False)
     request=folder/(rid+'.request');reply=folder/(rid+'.reply')
-    write(run/'request.json',a)
+    write(run/'request.json',{'options':a,'data':prep})
     write(request,dict(options=a,deadline=time.time()+90))
     stop=time.monotonic()+900
     try:
@@ -76,12 +78,22 @@ def perform(cfg,ws,a):
             time.sleep(.25)
         record=read(reply)
         if not record.pop('ok'):raise RuntimeError(record.get('message','Desktop error'))
+        if a['action']=='refresh':
+            return record
         files={k:str(out/('WTC.'+k)) for k in ('png','svg','mat')}
         for k,v in files.items():
             f=Path(v)
             if not f.is_file() or f.stat().st_size<256 or f.is_symlink():raise RuntimeError('Missing WTC.'+k)
         if b'<svg' not in Path(files['svg']).read_bytes()[:4096]:raise ValueError('SVG validation failed')
         value=dict(status='completed',run_id=rid,artifacts=files,action=a['action'],**record)
+        if prep:value['preparation']=prep
+        # Keep immutable run files for the session, plus visible, per-run working copies.
+        for ext,f in files.items():
+            study['emit'](ws,value['dataset']+'-WTC-'+rid+'.'+ext,Path(f).read_bytes())
+        try:
+            value['workspace_display']=perform(cfg,ws,{'action':'refresh'})
+        except Exception as e:
+            value['workspace_display']={'warning':str(e)[:200]}
         write(run/'result.json',value)
         return value
     finally:
@@ -98,7 +110,28 @@ def main():
         try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise RuntimeError('The desktop is busy. Wait for the current analysis.')
         if mode=='warm':start(cfg);return dict(desktop_ready=True)
-        return perform(cfg,ws,validate(json.load(sys.stdin)))
+        q=json.load(sys.stdin)
+        if not isinstance(q,dict):raise ValueError('Expected named arguments')
+        act=q.get('action','run')
+        show=q.pop('show_workspace',False)
+        if act=='catalog':return {'status':'completed',**study['catalog'](ws)}
+        if act in ('restyle','export'):return perform(cfg,ws,validate(q))
+        if act=='refresh':
+            return dict(status='completed',**study['catalog'](ws),workspace_display=perform(cfg,ws,{'action':'refresh'}))
+        if act not in ('run','resume','prepare','download'):raise ValueError('Invalid action')
+        q.setdefault('dataset','china_lr04')
+        if q['dataset'] not in study['PAIRS']:raise ValueError('Unsupported dataset pair')
+        if act=='download' and q['dataset']=='lr04':raise ValueError('LR04 is bundled; choose china_lr04 for NOAA.')
+        opts=validate({**{k:v for k,v in q.items() if k not in ('url','_choice','manual_files')},'action':'run'})
+        prep=study['prepare'](ws,STATE,q,act)
+        if current() or show:
+            try:prep['workspace_display']=perform(cfg,ws,{'action':'refresh'})
+            except Exception as e:prep['workspace_display']={'warning':str(e)[:200]}
+        else:prep['workspace_display']={'refreshed':False,'reason':'Acycle closed; files are on disk.'}
+        if prep['stage']!='ready' or act=='prepare':
+            return dict(status='completed',**prep)
+        opts['files']=prep['record']['files']
+        return perform(cfg,ws,opts,prep)
 if __name__=='__main__':
     try:print(json.dumps(main(),ensure_ascii=False,allow_nan=False))
     except Exception as e:

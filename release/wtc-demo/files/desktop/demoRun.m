@@ -3,13 +3,32 @@ function result=demoRun(main,workspace,q,out)
 guard=accompat.masterPath(); %#ok<NASGU>
 before=findall(groot,'Type','figure');
 restore=onCleanup(@()acgui.scopeMaster(before)); %#ok<NASGU>
+if strcmp(q.action,'refresh')
+    ctx=acgui.state(main);
+    if ~isfield(ctx,'val1'),ctx.val1=1;end
+    acgui.refresh(ctx,workspace);drawnow;
+    listing=cellstr(ctx.listbox_acmain.String);
+    result=struct('refreshed',true,'folder',ctx.edit_acfigmain_dir.String,...
+        'count',numel(listing),'china_visible',any(contains(listing,'Cheng2016.txt')),...
+        'prepared_visible',any(contains(listing,'Cheng2016-mean_0_640-bin1.txt')),...
+        'lr_visible',any(contains(listing,'LR04stack5320ka_0_640-rsp1.txt')));
+    return
+end
 if strcmp(q.action,'run')
     if strcmp(q.dataset,'lr04')
-        names={'LR04_d18O.txt','La04_obliquity.txt'}; seed=20261213;
+        seed=20261213;
     elseif strcmp(q.dataset,'china')
-        names={'China_d18O.txt','La04_precession.txt'}; seed=20261212;
+        seed=20261212;
+    elseif strcmp(q.dataset,'china_lr04')
+        seed=20261215;
     else
         error('Unknown WTC demo.');
+    end
+    names=q.files;
+    assert(iscell(names)&&numel(names)==2);
+    for k=1:2
+        [parent,~,ext]=fileparts(names{k});
+        assert(isempty(parent)&&strcmp(ext,'.txt'),'Invalid data file');
     end
     a=fullfile(workspace,names{1});b=fullfile(workspace,names{2});
     ctx=acgui.state(main);

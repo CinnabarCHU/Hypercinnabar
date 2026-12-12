@@ -29,6 +29,7 @@ async function call(args){
   const result=(await ctx.tools.execute({calls:[{type:'tool-call',id:'wtc-'+Date.now(),name:'acycle_wtc_demo',arguments:JSON.stringify(args)}],signal,toolSet})).results[0].result
   assert.ok(!result.isError,JSON.stringify(result).slice(0,450))
   const v=result.value
+  if(!v.artifacts)return v
   console.log('Result:',v.dataset,v.action,v.window,v.figure,v.n,v.median_R2,v.visible)
   assert.ok(v.visible && v.presentation.images.length===1)
   const svg=await readFile(v.artifacts.svg)
@@ -40,16 +41,38 @@ async function call(args){
 }
 try{
  for(const svc of [Tools,System,Executor,Attachments])await ctx.plugin(svc)
+ for(const name of ['dsh-user-questions','dsh-tool-ask-user']){
+   const service=await load(name);await ctx.plugin(service.default??service,{})
+ }
+ let questions=0,decision=1
+ ctx.on('user-questions/request',async req=>{
+   questions++
+   const q=req.questions[0]
+   assert.ok(q.question.includes('641')&&q.options.length===2)
+   console.log('Official question, controlled response',questions,decision)
+   return {answers:[{id:q.id,selected:[q.options[decision].label]}]}
+ })
  await ctx.plugin(plugin,config)
  assert.ok(ctx.tools.schemas().some(t=>t.name==='acycle_wtc_demo'))
  for(let i=0;i<480;i++){if(await access(join(state,'desktop.json')).then(()=>true,()=>false))break;await wait(1000)}
  const plan=JSON.parse(await readFile('wtc-plan.json'))
- const c=await call({action:'run',dataset:'china'})
- assert.ok(c.n===641 && Math.abs(c.median_R2-.9003507)<1e-5)
- await mkdir(evidence,{recursive:true})
- await copyFile(c.artifacts.png,join(evidence,'China.png'))
+ const c=await call({action:'download',url:'https://www.ncei.noaa.gov/pub/data/paleo/speleothem/asia/china/cheng2016composite-noaa.txt',show_workspace:true})
+ console.log('NOAA:',c.noaa?.retrieval,c.noaa?.rows,c.noaa?.unique_ages,c.workspace_display)
+ assert.equal(c.noaa.retrieval,'downloaded')
+ assert.equal(c.noaa.unique_ages,6111)
+ assert.equal(c.workspace_display.china_visible,true)
+ assert.equal(c.workspace_display.prepared_visible,false)
+ const h=await call({action:'run',dataset:'china_lr04'})
+ assert.equal(h.stage,'manual');assert.equal(questions,1)
+ await assert.rejects(access(join(config.workspace,h.expected_files[0])))
+ decision=0
  const a=await call(plan.args)
- assert.ok(a.n===2601 && Math.abs(a.median_R2-.8632489)<1e-5 && a.arrows)
+ assert.ok(a.n===641 && Math.abs(a.median_R2-.6447517319)<1e-5)
+ assert.equal(questions,2);assert.equal(a.preparation.record.mode,'auto')
+ assert.ok(a.workspace_display.lr_visible&&a.workspace_display.prepared_visible)
+ const ready=await call({action:'prepare'})
+ assert.equal(ready.reused,true);assert.equal(questions,2)
+ await mkdir(evidence,{recursive:true})
  for(const k of ['svg','png'])await copyFile(a.artifacts[k],join(evidence,'WTC.'+k))
  const b=await call({action:'restyle',min_period:10,max_period:100,palette:'turbo',arrows:false})
  assert.equal(b.figure,a.figure);assert.equal(b.window,a.window);assert.equal(b.median_R2,a.median_R2)
@@ -57,6 +80,6 @@ try{
  const last=await call({action:'export'})
  assert.equal(last.figure,a.figure);assert.equal(last.arrows,false)
  await copyFile(b.artifacts.png,join(evidence,'restyle.png'))
- await writeFile(join(evidence,'verification.json'),JSON.stringify({model:plan.mode,first:a.median_R2,sameWindow:true,svgMatched:true,preview:true,attachmentSink:'controlled'},null,2))
+ await writeFile(join(evidence,'verification.json'),JSON.stringify({model:plan.mode,first:a.median_R2,nativeQuestions:questions,workspaceVerified:true,sameWindow:true,svgMatched:true,preview:true,attachmentSink:'controlled'},null,2))
  await writeFile(join(state,'client.ok'),'1')
 }finally{await writeFile(join(state,'client.done'),'1');await ctx.fiber.dispose()}
