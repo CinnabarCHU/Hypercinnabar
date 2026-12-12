@@ -31,7 +31,7 @@ def read_xy(ws,n):
     if len(rows)<3 or len(rows)>20000:raise ValueError('数据长度异常：'+n)
     return rows,digest(b)
 def emit(ws,n,b):
-    if re.fullmatch(r'[a-z0-9_]+-WTC-[0-9TZ-]+[a-f0-9]{12}\.(?:png|svg|mat|csv)',n):
+    if re.fullmatch(r'(?:[a-z0-9_]+-WTC|CIP1)-[0-9TZ-]+[a-f0-9]{12}\.(?:png|svg|mat|csv)',n):
         f=ws/n
         if f.is_symlink():raise ValueError('Output cannot be a symlink')
     else:f=safe(ws,n)
@@ -116,7 +116,7 @@ def resample(ws,key,end,files):
         at=interpolator(segment)
         table(ws,M if key=='china_lr04' else PAIRS['lr04'][0],[(j,at(j)) for j in range(end+1)])
 def catalog(ws):
-    return {'workspace':str(ws),'available':[f.name for f in sorted(ws.glob('*.txt')) if f.is_file() and not f.is_symlink()][:50],
+    return {'cip_case1':'Signal_1.tif','workspace':str(ws),'available':[f.name for f in sorted(ws.glob('*.txt')) if f.is_file() and not f.is_symlink()][:50],
         'china':{'source':NOAA,'downloaded':(ws/RAW).is_file(),'title':'Cheng et al. (2016), four-cave δ18O composite'},
         'LR04':{'native':LR,'age_ka':[0,5320]},'pairs':PAIRS}
 

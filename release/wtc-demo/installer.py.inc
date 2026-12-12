@@ -1,11 +1,11 @@
 def package_bundle(settings,root=ROOT):
-    native={'id':'wtcdemo4-native','name':PACKAGE,'config':{
+    native={'id':'wtcdemo6-native','name':PACKAGE,'config':{
         'python':settings['python'],'demoRoot':str(root),'workspace':settings['workspace']}}
-    preset={'id':'preset-wtcdemo4','name':'@deepseek-ai/dsh-agent-preset','config':{
-        'id':'acycle-wtc-demo4','name':'Acycle WTC Demo 4','order':0,
-        'description':'Acycle Agent Toolkit · 参数交接 · 小波相干 · 图上选点',
-        'plugins':[native,{'id':'wtcdemo4-present','name':'@deepseek-ai/dsh-tool-present'},
-            {'id':'wtcdemo4-ask','name':'@deepseek-ai/dsh-tool-ask-user'}]}}
+    preset={'id':'preset-wtcdemo6','name':'@deepseek-ai/dsh-agent-preset','config':{
+        'id':'acycle-wtc-demo6','name':'Acycle Demo 6','order':0,
+        'description':'Acycle Agent Toolkit · 参数交接 · 小波相干 · CIP 岩芯定年',
+        'plugins':[native,{'id':'wtcdemo6-present','name':'@deepseek-ai/dsh-tool-present'},
+            {'id':'wtcdemo6-ask','name':'@deepseek-ai/dsh-tool-ask-user'}]}}
     metadata={'name':PACKAGE,'version':PACKAGE_VERSION,'license':'GPL-3.0-or-later',
         'type':'module','main':'index.mjs','exports':{'.':'./index.mjs','./package.json':'./package.json'},
         'engines':{'node':'>=24.9.0','dsh':' || '.join(SUPPORTED)},
@@ -41,7 +41,8 @@ def prepare(args,root=ROOT):
         (upstream/source/'code/package/wavelet/.cache').mkdir(exist_ok=True)
     workspace=Path(args.workspace or old.get('workspace') or root/'workspace').expanduser().resolve()
     workspace.mkdir(parents=True,exist_ok=True)
-    for f in (root/'inputs').glob('*.txt'):
+    for f in (root/'inputs').glob('*'):
+        if f.suffix not in ('.txt','.tif'):continue
         path=workspace/f.name
         if path.exists() and (path.is_symlink() or path.read_bytes()!=f.read_bytes()):
             raise ValueError('为保留已有记录，请使用空白演示目录：'+str(path))

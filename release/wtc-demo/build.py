@@ -5,7 +5,7 @@ import numpy as np
 from scipy.io import loadmat
 here=Path(__file__).resolve().parent
 repo=here.parents[1]
-target=Path(sys.argv[1]).resolve()/'Acycle_Harness_Light_0.7.2-demo.4'
+target=Path(sys.argv[1]).resolve()/'Acycle_Harness_Light_0.7.2-demo.6'
 target.mkdir(parents=True,exist_ok=True)
 base=Path(sys.argv[2]) if len(sys.argv)>2 else target.parent/'light.zip'
 if not base.exists():
@@ -32,7 +32,7 @@ with zipfile.ZipFile(target/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel
         b=src.read('objects/'+h);assert sha(b)==h
         z.writestr('objects/'+h,b)
     z.writestr('manifest.json',json.dumps(dict(files=files)))
-save('DISTRIBUTION.json',json.dumps(dict(version='0.7.2-demo.4',base='0.7.2-3',payload_sha256=sha((target/'payload.zip').read_bytes()),file_count=len(files)),indent=2))
+save('DISTRIBUTION.json',json.dumps(dict(version='0.7.2-demo.6',base='0.7.2-3',payload_sha256=sha((target/'payload.zip').read_bytes()),file_count=len(files)),indent=2))
 # Ship only Acycle source inputs; NOAA data must actually be fetched or supplied.
 la=loadmat(io.BytesIO(get('acycle/upstream/master/data/La04.mat')))['data']
 assert np.array_equal(la[:2601,0],np.arange(2601))
@@ -41,7 +41,12 @@ pairs={'La04_obliquity':la[:2601,[0,2]],'La04_precession':la[:641,[0,3]]}
 (target/'inputs/LR04stack5320ka.txt').write_bytes(get('acycle/upstream/master/data/Examples/LR04stack5320ka.txt'))
 for name,data in pairs.items():
     np.savetxt(target/'inputs'/(name+'.txt'),data,delimiter='\t',fmt=['%d','%.17g'])
-save('inputs/SHA256.json',json.dumps({f.name:sha(f.read_bytes()) for f in sorted((target/'inputs').glob('*.txt'))},indent=2))
+photo=target.parent/'Signal_1.tif'
+if not photo.exists():
+    photo.write_bytes(urllib.request.urlopen("https://zenodo.org/records/7556983/files/Signal_1.tif?download=1",timeout=80).read(100000))
+assert sha(photo.read_bytes())=='8e1957b6c8c51a0eba310f55f48a968b8d7384c83738f5bf311b6d7583ecff93'
+shutil.copyfile(photo,target/'inputs/Signal_1.tif')
+save('inputs/SHA256.json' ,json.dumps({f.name:sha(f.read_bytes()) for f in sorted((target/'inputs').glob('*')) if f.suffix in ('.txt','.tif')},indent=2))
 # Separate named copy of the distributed GUI. Leave both upstream trees untouched.
 code='acycle/upstream/master/code/'
 def script(n):
@@ -113,9 +118,9 @@ with tarfile.open(fileobj=io.BytesIO(get('packages/dsh-acycle-0.7.2.tgz')),mode=
 s=original('setup.py').decode()
 s=s[:s.index('def python_environment')]+s[s.index('def choose'):]
 s=s[:s.index('def package_bundle')]+(here/'installer.py.inc').read_text()+'\n\n'+s[s.index('def host('):]
-s=changed(s,'dsh-acycle','dsh-acycle-wtc-demo4').replace('0.7.2-light.3','0.7.2-demo.4')
-s=s.replace('preset-acycle','preset-wtcdemo4').replace('acycle-native','wtcdemo4-native')
-s=s[:s.index("    print('接入完成")]+"""    print('演示版安装完成。重新打开 Harness，选择 Acycle WTC Demo 4，新建会话。')
+s=changed(s,'dsh-acycle','dsh-acycle-wtc-demo6').replace('0.7.2-light.3','0.7.2-demo.6')
+s=s.replace('preset-acycle','preset-wtcdemo6').replace('acycle-native','wtcdemo6-native')
+s=s[:s.index("    print('接入完成")]+"""    print('演示版安装完成。重新打开 Harness，选择 Acycle Demo 6，新建会话。')
 
 
 """+s[s.index('def remove('):]

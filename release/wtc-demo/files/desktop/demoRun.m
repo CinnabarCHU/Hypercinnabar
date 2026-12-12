@@ -90,6 +90,9 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
     set(h.pushbutton2,'String','Running...');
     drawnow
     try
+        if strcmp(beforeRun.executed_by,'user')
+            activity(ui,out,waiting.q.request_id,'user_started','');
+        end
         h=compute(h);
         h.edit1=struct('String',r.series_1);h.edit2=struct('String',r.series_2);
         h=demoRedraw(h,p);
@@ -104,6 +107,9 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
             set(controls(isgraphics(controls)),'Enable','on');
         end
         rethrow(err)
+    end
+    if strcmp(beforeRun.executed_by,'user')
+        result.event='user_completed';
     end
     delete(ui);rmappdata(main,'PendingWTC');
     result.form_closed=~isgraphics(ui);
@@ -234,6 +240,7 @@ try
     demoRun(main,workspace,q,w.out);
 catch err
     if isgraphics(ui)
+        activity(ui,w.out,id,'user_failed',err.message);
         set(findall(ui,'Tag','WTCInstructions'),'String',{'Check your edits.';'Try again here';'or in chat.'});
     end
     errordlg(err.message,'Acycle | Run by myself','non-modal');
@@ -244,10 +251,22 @@ if isgraphics(main)
     w=getappdata(main,'PendingWTC');
     if ~isempty(w)&&isequal(w.ui,ui)
         rmappdata(main,'PendingWTC');
-        signalReview(out,struct('stage','review_closed','analysis_id',w.q.request_id));
+        signalReview(out,struct('stage','review_closed','analysis_id',w.q.request_id,'event','user_cancelled'));
     end
 end
 delete(ui);
+end
+function activity(ui,out,id,event,detail)
+% Review-local sequence survives an invalid edit and a later retry. Only the
+% authoritative completed.json may signal success or closure.
+n=getappdata(ui,'DemoSequence');if isempty(n),n=0;end
+n=n+1;
+record=struct('analysis_id',id,'event',event,'seq',n,'detail',detail(1:min(end,180)));
+path=fullfile(fileparts(out),sprintf('interaction-%06d.json',n));
+tmp=[path '.tmp'];fid=fopen(tmp,'w','n','UTF-8');
+if fid<0,return;end
+fprintf(fid,'%s',jsonencode(record));fclose(fid);
+if movefile(tmp,path,'f'),setappdata(ui,'DemoSequence',n);end
 end
 function signalReview(out,record)
 path=fullfile(fileparts(out),'completed.json');

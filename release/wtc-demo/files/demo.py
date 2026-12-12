@@ -125,18 +125,42 @@ def collect(cfg,ws,action,expected=None):
     t,run,req=active(cfg,ws,expected)
     finished=run/'completed.json'
     stop=time.monotonic()+(600 if action=='wait' else 0)
+    history=[]
+    def drain():
+        while True:
+            seq=len(history)+1
+            path=run/f'interaction-{seq:06d}.json'
+            if not path.is_file():return
+            row=read(path)
+            if row.get('analysis_id')!=t['id'] or row.get('seq')!=seq or row.get('event') not in ('user_started','user_failed'):
+                raise ValueError('Mismatched WTC activity')
+            history.append(row)
+            if action=='wait' and cfg.get('stream') and seq>cfg.get('seen',0):
+                print('@activity '+json.dumps({key:row[key] for key in ('event','seq','analysis_id')}),file=sys.stderr,flush=True)
+
     while not finished.is_file():
+        drain()
         folder=current()
         if not folder or folder.name!=t['desktop']:
-            return dict(status='completed',stage='review_closed',instruction='专用桌面已关闭，未收到本次完成记录。')
+            return dict(status='completed',stage='review_closed',history=history[-32:],event='desktop_disconnected',instruction='专用桌面已关闭，未收到本次完成记录。')
         if time.monotonic()>=stop:
+            last=history[-1] if history else {}
+            if last.get('event') in ('user_failed','user_started'):
+                return dict(status='completed',stage='manual_retry' if last['event']=='user_failed' else 'manual_running',
+                    event=last['event'],analysis_id=t['id'],history=history[-32:],computed=False,
+                    instruction='本次尚无成功回执。修正后可在原窗重试，或等待完成，再用 collect 取回，不要代跑。')
             return dict(status='completed',stage='awaiting_review',review_id=t['id'],computed=False,
                 instruction='仍在等你操作，没有再次计算。运行后告诉我“取回刚才的结果”即可。')
         time.sleep(.3)
     record=read(finished)
+    drain()
     if record.get('analysis_id')!=t['id']:raise ValueError('Mismatched analysis id.')
-    if record.get('stage')=='review_closed':return dict(status='completed',stage='review_closed',instruction='参数窗已关闭，本次没有运行。')
-    if action=='inspect':return dict(status='completed',action='inspect',stage='already_executed',review=record['review'],analysis_id=t['id'],executed_by=record['executed_by'])
+    if record.get('stage')=='review_closed':
+        return dict(status='completed',stage='review_closed',event='user_cancelled',analysis_id=t['id'],
+            history=history[-32:],instruction='参数窗已关闭，本次没有完成分析。')
+    if record.get('executed_by')=='user':record['event']='user_completed'
+    if history:record['history']=history[-32:]
+    if action=='inspect':return dict(status='completed',action='inspect',event=record.get('event'),stage='already_executed',review=record['review'],analysis_id=t['id'],executed_by=record['executed_by'])
     record['reused']=action!='execute' or record['executed_by']=='user'
     return deliver(cfg,ws,dict(action=action),req.get('data'),record,run)
 
@@ -174,7 +198,7 @@ def deliver(cfg,ws,a,prep,record,run):
     return value
 
 def perform(cfg,ws,a,prep=None):
-    folder=start(cfg,a['action'] in ('run','refresh'))
+    folder=start(cfg,a['action'] in ('run','refresh','cip1'))
     rid=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ-')+uuid.uuid4().hex[:12]
     run=ws/'.acycle'/'runs'/rid;out=run/'outputs'
     if not out.resolve().is_relative_to(ws):raise ValueError('Unsafe output directory')
@@ -193,6 +217,7 @@ def perform(cfg,ws,a,prep=None):
             if a['action'] in ('execute','inspect') and (ws/'.acycle'/'runs'/a['review_id']/'completed.json').is_file():
                 return collect(cfg,ws,a['action'],a['review_id'])
             raise RuntimeError(record.get('message','Desktop error'))
+        if a['action']=='cip1':return deliver_core(cfg,ws,a,record,run)
         if a['action']=='refresh':
             return record
         if a['action']=='run' and record.get('stage')=='awaiting_review':
@@ -210,6 +235,54 @@ def perform(cfg,ws,a,prep=None):
         return deliver(cfg,ws,a,prep,record,run)
     finally:
         request.unlink(missing_ok=True);reply.unlink(missing_ok=True)
+def core_options(q):
+    a={'channel':'luma','first_kyr':23,'second_kyr':41,'probe_m':0,'show_result':True,'action':'cip1'}
+    if set(q)-set(a):raise ValueError('Unsupported core option')
+    a.update(q)
+    if a['channel'] not in ('red','green','blue','luma') or type(a['show_result']) is not bool:raise ValueError('Invalid channel or display')
+    for k in ('first_kyr','second_kyr','probe_m'):
+        if type(a[k]) not in (float,int) or not ((0<=a[k]<=26.38) if k=='probe_m' else (15<=a[k]<=50)):
+            raise ValueError('Invalid clock or depth: '+k)
+    if a['first_kyr']==a['second_kyr']:raise ValueError('Choose two different periods')
+    return a
+
+def deliver_core(cfg,ws,a,r,run):
+    import csv,math
+    def same(x,y):return math.isfinite(x) and math.isclose(x,y,rel_tol=1e-9,abs_tol=1e-8)
+    if r['rows']!=1146 or r['channel']!=a['channel'] or r['period_kyr']!=[a['first_kyr'],a['second_kyr'],405]:
+        raise ValueError('Wrong core or clock settings')
+    if not (.2<=r['short_mtm_m']<=.5 and 3<=r['long_hann_m']<=8):raise ValueError('Peak outside measurement band')
+    files={k:run/'outputs'/name for k,name in dict(png='Core.png',svg='Core.svg',ages='Ages.csv',proxy='Proxy.txt',mtm='MTM.txt').items()}
+    for p in files.values():
+        if not p.is_file() or p.is_symlink() or p.stat().st_size<50:raise ValueError('Missing '+p.name)
+    levels=sorted({0,4,7.5,15,22.5,25,26.38,a['probe_m']})
+    with files['ages'].open(encoding='utf-8-sig') as f:
+        rows=[list(map(float,row)) for row in list(csv.reader(f))[1:]]
+    if len(rows)!=len(levels) or len(r['table'])!=len(rows):raise ValueError('Missing levels')
+    table=['| 深度 (m) | A (kyr) | B (kyr) | C (kyr) |','|--:|--:|--:|--:|']
+    for i,(z,row) in enumerate(zip(levels,rows)):
+        if len(row)!=4 or not same(row[0],z) or not all(same(x,y) for x,y in zip(row,r['table'][i],strict=True)):
+            raise ValueError('Spreadsheet mismatch')
+        for j,T in enumerate(r['period_kyr']):
+            lam=r['long_hann_m' if j==2 else 'short_mtm_m']
+            if not (same(r['rate_cm_kyr'][j],100*lam/T) and same(row[j+1],z*T/lam) and
+                    same(r['duration_kyr'][j],26.38*T/lam) and (not i or rows[i-1][j+1]<row[j+1])):
+                raise ValueError('Inconsistent units or ages')
+        table.append('| '+' | '.join([f'{z:.6g}']+[f'{v:.1f}' for v in row[1:]])+' |')
+    r.update(age_markdown='\n'.join(table),source='Sinnesael et al. (2019), CIP 1, Signal_1.tif, doi:10.5281/zenodo.7556983',
+        input_sha256=read(ROOT/'inputs/SHA256.json')['Signal_1.tif'],formula='age_kyr = depth_m * period_kyr / wavelength_m; top = 0, older down',
+        sensitivity_long_mtm_kyr=26.38*405/r['long_mtm_m'],sensitivity_short_hann_kyr=[26.38*t/r['short_hann_m'] for t in r['period_kyr'][:2]],
+        method='Pixel centres, linear detrend, Acycle redconfML NW=2 NFFT=2048, Hann FFT NFFT=16384. Local max in 0.2–0.5 m (A,B: MTM), 3–8 m (C: Hann).',
+        caution='预选频带、恒速、无缺失的条件比较，不是独立盲测或置信区间。长波仅数个周期，要报告换成 MTM 后的时长；两个方法使用同一数据，逐点阈值不验证轨道归属。',
+        status='completed',run_id=run.name,action='cip1',artifacts={k:str(p) for k,p in files.items()})
+    for k,p in files.items():
+        name='CIP1-'+run.name+p.suffix if k in ('png','svg','ages') else 'CIP1-'+r['channel']+'-'+p.name
+        study['emit'](ws,name,p.read_bytes())
+    try:r['workspace_display']=perform(cfg,ws,{'action':'refresh'})
+    except Exception as e:r['workspace_display']={'warning':str(e)[:200]}
+    write(run/'result.json',r)
+    return r
+
 def main():
     cfg=read(STATE/'settings.json');ws=Path(cfg['workspace']).resolve()
     if cfg['root']!=str(ROOT):raise ValueError('Reinstall the demo from its new location')
@@ -223,6 +296,7 @@ def main():
         if not isinstance(q,dict):raise ValueError('Expected named arguments')
         act=q.get('action','run')
         cfg['owner']=str(q.pop('_owner','local'))
+        if act=='wait':cfg.update(stream=bool(q.get('_stream')),seen=int(q.get('_seen',0)))
         if act in ('wait','collect'):return collect(cfg,ws,act,q.get('_review_id'))
     with (STATE/'desktop.lock').open('a') as fd:
         try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -235,6 +309,9 @@ def main():
                 t,run,_=active(cfg,ws)
                 opts['review_id']=t['id']
                 if (run/'completed.json').is_file():return collect(cfg,ws,act,t['id'])
+                if act=='execute' and any(run.glob('interaction-*.json')):
+                    v=collect(cfg,ws,'collect',t['id'])
+                    if v['stage']!='manual_retry':return v
                 folder=current()
                 if not folder or folder.name!=t['desktop']:raise ValueError('The original Acycle desktop was closed.')
             for key in ('show_result','include_plot'):
@@ -242,6 +319,7 @@ def main():
                     if type(q[key]) is not bool:raise ValueError('Boolean expected: '+key)
                     opts[key]=q[key]
             return perform(cfg,ws,opts)
+        if act=='cip1':return perform(cfg,ws,core_options(q))
         if act=='catalog':return {'status':'completed',**study['catalog'](ws)}
         if act in ('restyle','export'):return perform(cfg,ws,validate(q))
         if act=='refresh':

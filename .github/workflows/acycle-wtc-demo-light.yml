@@ -1,13 +1,13 @@
-name: Acycle | Light 0.7.2-demo.4 desktop
+name: Acycle | Light 0.7.2-demo.6 desktop
 on:
   push:
-    branches: [test/light-072-demo4-manual-20261212]
+    branches: [test/light-072-demo6-core-20261212]
     paths: ['release/wtc-demo/**','.github/workflows/acycle-wtc-demo-light.yml']
 permissions:
   contents: read
 jobs:
   desktop:
-    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/light-072-demo4-manual-20261212'
+    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/light-072-demo6-core-20261212'
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m pip install --quiet numpy scipy
           python release/wtc-demo/build.py "$RUNNER_TEMP/demo for Li"
-          echo "DEMO_ROOT=$RUNNER_TEMP/demo for Li/Acycle_Harness_Light_0.7.2-demo.4" >> "$GITHUB_ENV"
+          echo "DEMO_ROOT=$RUNNER_TEMP/demo for Li/Acycle_Harness_Light_0.7.2-demo.6" >> "$GITHUB_ENV"
           npm ci --prefix release/light-addon/validation-022 --ignore-scripts --no-fund --no-audit
           npm install --prefix release/light-addon/validation-022 --no-save --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh-tool-ask-user@0.2.2-rc.5 @deepseek-ai/dsh-user-questions@0.2.2-rc.5
       - uses: matlab-actions/setup-matlab@v2
@@ -35,28 +35,26 @@ jobs:
         run: |
           python -I "$DEMO_ROOT/setup.py" prepare --matlab "$(command -v matlab)"
           python -I "$DEMO_ROOT/setup.py" check
-          node --input-type=module -e "const {prompt,description,schema}=await import(process.env.DEMO_ROOT+'/index.mjs');console.log(JSON.stringify({prompt,description,schema}))" > wtc-schema.json
+          node --input-type=module -e "const {prompt,description,schema,coreDescription,coreSchema}=await import(process.env.DEMO_ROOT+'/index.mjs');console.log(JSON.stringify({prompt,description,schema,coreDescription,coreSchema}))" > wtc-schema.json
           if ! command -v Xvfb >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends xvfb x11-utils
           fi
           Xvfb :93 -screen 0 1920x1080x24 -ac -nolisten tcp > "$RUNNER_TEMP/xvfb.log" 2>&1 &
           echo 'DISPLAY=:93' >> "$GITHUB_ENV"
-      - name: One-sentence selection; isolated from MATLAB and plugins
-        env:
-          DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 || secrets.DEEPSEEK_API_KEY }}
-        run: python -I release/wtc-demo/choose.py
       - name: Start official native tool executor
         run: |
+          mkdir wtc-evidence
           node release/wtc-demo/client.mjs > "$RUNNER_TEMP/wtc-client.log" 2>&1 &
       - uses: matlab-actions/run-command@v2
         with:
           startup-options: -display :93
           command: addpath(fullfile(pwd,'release','wtc-demo')); desktopTest
-      - name: Follow-up selection and interpretation on public numeric results
+      - name: Check natural-language selection for the published case
+        if: always() && hashFiles('wtc-evidence/case1.json') != ''
         env:
           DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 || secrets.DEEPSEEK_API_KEY }}
-        run: python -I release/wtc-demo/followup.py
+        run: python -I release/wtc-demo/coreCheck.py
       - name: Client log
         if: always()
         run: |

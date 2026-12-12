@@ -1,5 +1,5 @@
 function main = start_acycle
-% Dedicated desktop. This listener accepts only local WTC requests, never MATLAB expressions.
+% Dedicated desktop. This listener accepts only local WTC and CIP requests, never MATLAB expressions.
 root=fileparts(mfilename('fullpath'));
 state=fullfile(root,'state');
 cfg=jsondecode(fileread(fullfile(state,'settings.json')));
@@ -18,7 +18,7 @@ listener=addlistener(main,'ObjectBeingDestroyed',@(~,~)dispose(ticker,folder));
 setappdata(main,'DemoLink',struct('timer',ticker,'listener',listener));
 start(ticker);
 writeJSON(fullfile(state,'desktop.json'),struct('folder',folder,'pid',feature('getpid')));
-disp('Acycle WTC Demo ready.');
+disp('Acycle Demo 6 ready.');
 end
 
 function poll(main,cfg,folder)
@@ -35,7 +35,11 @@ for f=reshape(items,1,[])
         assert(posixtime(datetime('now','TimeZone','UTC'))<q.deadline,'Demo request expired.');
         out=fullfile(cfg.workspace,'.acycle','runs',runid{1},'outputs');
         assert(isfolder(out),'Output directory unavailable.');
-        r=demoRun(main,cfg.workspace,q.options,out);
+        if strcmp(q.options.action,'cip1')
+            r=demoCore(main,cfg.workspace,q.options,out);
+        else
+            r=demoRun(main,cfg.workspace,q.options,out);
+        end
         r.ok=true;
     catch err
         r=struct('ok',false,'message',err.message,'identifier',err.identifier);

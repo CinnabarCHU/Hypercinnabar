@@ -22,11 +22,11 @@ class Attachments extends Service{
  async saveFile({data,name}){return {id:digest(data),name,bytes:data.length}}
  async saveImage({data,name,mediaType}){assert.equal(mediaType,'image/png');return {id:digest(data),name,mediaType,bytes:data.length}}
 }
-async function call(args){
+async function call(args,name='acycle_wtc_demo'){
  const signal=new AbortController().signal
  const toolSet=await ctx.tools.resolve({modelSelection:{provider:'deepseek',model:'deepseek-flash'},signal})
  try{
-  const result=(await ctx.tools.execute({calls:[{type:'tool-call',id:'wtc-'+Date.now(),name:'acycle_wtc_demo',arguments:JSON.stringify(args)}],signal,toolSet})).results[0].result
+  const result=(await ctx.tools.execute({calls:[{type:'tool-call',id:'wtc-'+Date.now(),name,arguments:JSON.stringify(args)}],signal,toolSet})).results[0].result
   assert.ok(!result.isError,JSON.stringify(result).slice(0,450))
   const v=result.value
   if(!v.artifacts)return v
@@ -34,7 +34,7 @@ async function call(args){
   assert.ok(v.visible && v.presentation.images.length===1)
   const svg=await readFile(v.artifacts.svg)
   assert.ok(v.presentation.files.some(f=>f.key==='svg' && f.attachment.id===digest(svg)))
-  assert.ok(v.presentation.display_markdown.includes('WTC.svg') && v.presentation.display_markdown.includes('WTC.png'))
+  assert.ok(v.presentation.display_markdown.includes('.svg') && v.presentation.display_markdown.includes('.png'))
   assert.ok(svg.includes('<svg') && (svg.includes('<path') || svg.includes('<polyline')))
   return v
  }finally{toolSet.dispose()}
@@ -47,6 +47,7 @@ try{
  let questions=0,decision=1,reviews=0
  ctx.on('user-questions/request',async req=>{
    const q=req.questions[0]
+   if(q.id==='cip_period')return {answers:[{id:q.id,selected:[q.options[1].label]}]}
    if(q.id==='review_wtc'){
      assert.ok(q.question.includes('MC')&&q.options[1].label.includes('Run'))
      const idx=reviews++===0?0:1
@@ -62,7 +63,21 @@ try{
  await ctx.plugin(plugin,config)
  assert.ok(ctx.tools.schemas().some(t=>t.name==='acycle_wtc_demo'))
  for(let i=0;i<480;i++){if(await access(join(state,'desktop.json')).then(()=>true,()=>false))break;await wait(1000)}
- const plan=JSON.parse(await readFile('wtc-plan.json'))
+ const plan={args:{action:'run',dataset:'china_lr04',review:true},mode:'test'}
+ const core=await call({},'acycle_cip1')
+ assert.equal(core.stage,'comparison')
+ assert.deepEqual(core.period_kyr,[23,41,405]);assert.equal(core.table.length,7)
+ assert.equal(core.rows,1146)
+ assert.ok(Math.abs(core.short_mtm_m-.342)<.025 && Math.abs(core.long_hann_m-5.17)<.1)
+ assert.ok(core.presentation.display_markdown.includes('Ages.csv'))
+ const {artifacts,workspace_display,presentation,run_id,...data}=core
+ await writeFile(join(evidence,'case1.json'),JSON.stringify(data,null,2))
+ for(const [idx,filename] of Object.entries({png:'Core.png',svg:'Core.svg',ages:'Ages.csv',proxy:'Proxy.txt',mtm:'MTM.txt'}))await copyFile(artifacts[idx],join(evidence,filename))
+ console.log('CIP1: verified MTM + Hann, kyr =',core.duration_kyr)
+ const second=await call({channel:'red',choose_period:true,probe_m:12.3},'acycle_cip1')
+ assert.deepEqual(second.period_kyr,[19,23,405]);assert.equal(second.table.length,8)
+ assert.ok(second.table.some(row=>row[0]===12.3))
+ console.log('CIP1 sensitivity:',second.duration_kyr)
  const c=await call({action:'download',url:'https://www.ncei.noaa.gov/pub/data/paleo/speleothem/asia/china/cheng2016composite-noaa.txt',show_workspace:true})
  console.log('NOAA:',c.noaa?.retrieval,c.noaa?.rows,c.noaa?.unique_ages,c.workspace_display)
  assert.equal(c.noaa.retrieval,'downloaded')
@@ -123,6 +138,9 @@ try{
  await copyFile(b.artifacts.png,join(evidence,'restyle.png'))
  const own=await call(plan.args)
  assert.equal(own.executed_by,'user')
+ assert.equal(own.event,'user_completed')
+ assert.ok(own.history.some(item=>item.event==='user_started'))
+ console.log('Signals:',own.history.map(item=>item.event),own.event)
  assert.equal(own.action,'wait')
  assert.equal(own.review.human_changes.monte_carlo.to,350)
  assert.equal(own.parameters.monte_carlo,350)
@@ -139,7 +157,7 @@ try{
  await writeFile(join(evidence,'handoff.json'),JSON.stringify({manual:own.review,chat:a.review,origin:own.executed_by,autoReceived:own.action,reused:again.reused},null,2))
  console.log('Automatic return and manual retrieval verified; same analysis and file, 350 pairs.')
  const closed=await call(plan.args)
- assert.equal(closed.stage,'review_closed')
+ assert.equal(closed.stage,'review_closed');assert.equal(closed.event,'user_cancelled')
  assert.equal((await call({action:'collect'})).stage,'review_closed')
  console.log('Cancellation verified; no stale result')
  await writeFile(join(evidence,'verification.json'),JSON.stringify({model:plan.mode,first:a.median_R2,nativeQuestions:questions,workspaceVerified:true,sameWindow:true,svgMatched:true,preview:true,attachmentSink:'controlled'},null,2))
