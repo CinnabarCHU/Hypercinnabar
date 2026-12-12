@@ -67,6 +67,29 @@ def check_inputs(ws):
         p=ws/name
         if p.is_symlink() or not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest()!=h:
             raise ValueError('Demo input missing or changed: '+name)
+def point_context(result):
+    """The age axis is in ka BP. Compare unique ages, not click order."""
+    picked=result.get('points') or []
+    if not picked:return result
+    ages={}
+    for p in picked:
+        t=p['age_ka']
+        if t not in ages:
+            ages[t]={'age_ka':t,'ids':[]}
+            for k in ('at_23','at_41'):
+                z=p[k]
+                ages[t][k]=z['R2'] if z['within_coi'] else None
+        ages[t]['ids'].append(p['id'])
+    rows=[ages[t] for t in sorted(ages,reverse=True)]
+    result['age_axis']='左新右老。Age (ka BP) 向右增大；按地质时间从老到新要从右往左读。'
+    order=' → '.join('/'.join(r['ids'])+' ('+format(r['age_ka'],'g')+' ka)' for r in rows)
+    result['time_order']='从老到新：'+order
+    result['matched_R2_old_to_young']=rows
+    if len(rows)>1:
+        result['R2_change_youngest_minus_oldest']={
+            k:round(rows[-1][k]-rows[0][k],5)
+            for k in ('at_23','at_41') if rows[-1][k] is not None and rows[0][k] is not None}
+    return result
 def perform(cfg,ws,a,prep=None):
     folder=start(cfg,a['action'] in ('run','refresh'))
     rid=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ-')+uuid.uuid4().hex[:12]
@@ -86,6 +109,7 @@ def perform(cfg,ws,a,prep=None):
         if not record.pop('ok'):raise RuntimeError(record.get('message','Desktop error'))
         if a['action']=='refresh':
             return record
+        point_context(record)
         if record.get('stage')=='awaiting_review' or a['action'] in ('points','clear_points') and not a.get('include_plot',False):
             value=dict(status='completed',action=a['action'],**record)
             if prep:value['preparation']=prep

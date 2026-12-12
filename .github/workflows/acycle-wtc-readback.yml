@@ -1,0 +1,39 @@
+name: Acycle | Light demo.3 reading replay
+on:
+  push:
+    branches: [test/light-072-demo3-reading-20261212]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/light-072-demo3-reading-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: wtc-review
+          run-id: 48946437670
+          github-token: ${{ github.token }}
+          path: previous-measurements
+      - name: Read model instructions from the actual plugin
+        run: |
+          mkdir wtc-evidence
+          cp previous-measurements/reading.json wtc-evidence/
+          cp harness/overlay/plugin/attachments.mjs release/wtc-demo/files/
+          node --input-type=module -e "const {prompt,description,schema}=await import('./release/wtc-demo/files/index.mjs');console.log(JSON.stringify({prompt,description,schema}))" > wtc-schema.json
+      - name: Follow-up on public WTC data
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 || secrets.DEEPSEEK_API_KEY }}
+        run: |
+          python -I release/wtc-demo/followup.py
+          test -s wtc-evidence/interpretation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wtc-review
+          path: wtc-evidence/interpretation.json
+          retention-days: 1

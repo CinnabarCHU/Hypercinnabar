@@ -8,13 +8,16 @@ def run():
         return
     root = Path('wtc-evidence')
     data = json.loads((root / 'reading.json').read_text())
+    import runpy
+    replay=runpy.run_path(str(Path(__file__).parent/'files'/'demo.py'))
+    replay['point_context'](data['evidence'])
     spec = json.loads(Path('wtc-schema.json').read_text())
     messages = [{'role':'system', 'content':spec['prompt']},
         {'role':'user', 'content':'请先给我看中国石笋和 LR04 小波相干的参数。'},
         {'role':'assistant','content':'已打开 Acycle 参数窗，等待你修改。'+json.dumps(data['review'],ensure_ascii=False)}]
     report = {}
     def complete(tools=True):
-        req = dict(model='deepseek-flash',thinking={'type':'disabled'},messages=messages,max_tokens=750)
+        req = dict(model='deepseek-flash',thinking={'type':'disabled'},messages=messages,max_tokens=1800)
         if tools:
             req['tools']=[{'type':'function','function':dict(name='acycle_wtc_demo',description=spec['description'],parameters=spec['schema'])}]
         c=http.client.HTTPSConnection('api.deepseek.com',timeout=45)
@@ -22,7 +25,9 @@ def run():
             c.request('POST','/chat/completions',json.dumps(req),{'Authorization':'Bearer '+key,'Content-Type':'application/json'})
             resp=c.getresponse()
             assert resp.status==200
-            return json.loads(resp.read())['choices'][0]['message']
+            choice=json.loads(resp.read())['choices'][0]
+            assert choice['finish_reason']!='length'
+            return choice['message']
         finally:
             c.close()
     def step(prompt, expected, output):
