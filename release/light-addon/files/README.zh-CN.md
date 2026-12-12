@@ -2,7 +2,7 @@
 
 适用于已有官方 DeepSeek Harness.app、希望接入 Acycle 3.1.1 的 macOS 用户。基于 0.7.2 RC2 和 native-2 修订，增加两个年龄模型操作。默认面向你已有的 Apple Silicon Mac + MATLAB R2024a。
 
-## 年龄模型比较与报告 · chronology-1
+## 年龄模型比较与报告 · chronology-1a
 
 如果已安装其他 Light 版本，先完全退出官方 App，运行旧目录的 `Remove.command`，保留原工作区与会话目录。将新版解压到新的长期目录，运行 `Install.command`，按需指定原工作区，完成后运行 `Check.command` 并新建会话。不要在旧目录覆盖解压。使用现有调谐记录时需保留原工作区和 .acycle 中的结果、文件路径及校验值。
 
@@ -11,7 +11,8 @@
 > 请把这两个 acycle_tune 方案放在共同控制点范围内比较，画出年龄、相对同跨度匀速基线的差值和分段沉积速率，说明全段结果有多少时间依赖外推。请列出你认为证据更充分的方案及理由。最后用选定方案导出全段时长和我指定层位的相对年龄表，说明时间零点。
 
 - `acycle_compare` 保留原元数据模式。设 `view="age_model"`，传 2–8 个完成的调谐 run_ids；默认 `common_controls` 只在实测极值共同覆盖段归零比较。`common_valid` 允许已存的外推部分。传 `section_m` 时比较指定端点；除非明确指定 `outside="linear_extrapolate"`，不会延长原曲线。多代理需先核实同剖面同坐标，再用 `same_section=true`。
-- `acycle_report_age_model` 仅接受一条已完成的调谐记录。坐标用 `height_up` 或 `depth_down`，相对年龄从 `base` 或 `top` 起算。相对零点取所报区间端点；未提供区间时只报告保存的有效范围。可传 `claimed_duration_kyr` 核对文字时长，`rounding_kyr` 是显示步长；不会据此修改年龄曲线。
+- `acycle_report_age_model` 仅接受一条已完成的调谐记录。坐标用 `height_up` 或 `depth_down`，相对年龄从 `base` 或 `top` 起算。相对零点取所报区间端点；未提供区间时只报告保存的有效范围。可传 `claimed_duration_kyr` 核对文字时长，`rounding_kyr` 是显示步长；可独立使用，原始数值和 CSV 保持完整精度。
+- 兼容性修正：调用 acycle_analyze 时，tuning_run_id 既可放在顶层也可放在 parameters 中。两处同时提供时必须一致。
 - 示例：`{"run_id":"替换为真实调谐ID","coordinate":"depth_down","relative_to":"top","section_m":[0,10],"levels_m":[1,3,7]}`。长度输入均为米。超范围层位在 excluded_m 中列明，不当作已答。
 - 本地 MATLAB 输出年龄表、完整分段对照、原控制点、速率、PNG/SVG 和带校验值的 JSON。图中虚线是各自等时长匀速基准，非参考真值。只处理已保存的连续分段线性模型，不估计缺失时间、不引入外部年代约束、不评定哪条曲线正确。
 

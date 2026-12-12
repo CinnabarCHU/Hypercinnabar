@@ -60,10 +60,10 @@ This is a bounded initial integration, not the entire Acycle GUI. For unsupporte
 
 License: GPL-3.0-or-later. Acycle remains separately installed and retains its authorship and license.
 
-## Age model comparison and reporting (Light chronology-1)
+## Age model comparison and reporting (Light chronology-1a)
 
 These are local MATLAB operations. Supply completed `acycle_tune` IDs from the current workspace, not filter or comparison IDs. The adapter checks the registered age CSV against its digest and the model in the receipt. Acycle's original `depthtotime` evaluates the piecewise-linear curves at all slope changes, common endpoints and requested levels.
 
 - `acycle_compare` retains its read-only metadata view. For `view: "age_model"` pass 2–8 IDs. Default `common_controls` intersects observed ranges; `common_valid` includes stored extrapolations. To compare a chosen section pass `section_m`. All distance arguments are **metres**, even for tuned inputs in cm or ft. Different input hashes require explicit `same_section: true` after checking registration. Each linear baseline shares its model's duration on the chosen interval; differences are not independent evidence or errors against truth.
-- `acycle_report_age_model` takes one `run_id`, `coordinate` (depth_down/height_up) and `relative_to` (top/base/domain_start/domain_end). Optional `section_m`, `levels_m`, `claimed_duration_kyr` and `rounding_kyr` control the reported interval, requested ages and claim check. Unrounded values come from the model, never the claim. Endpoint origins always refer to the evaluated interval; check `domain_m`, `zero_m` and `excluded_m`. Extending past the saved domain requires explicit `outside: "linear_extrapolate"`. No jumps or uncertainty are inferred.
+- `acycle_report_age_model` takes one `run_id`, `coordinate` (depth_down/height_up) and `relative_to` (top/base/domain_start/domain_end). Optional `section_m`, `levels_m`, `claimed_duration_kyr` and `rounding_kyr` control the reported interval, requested ages and claim check. Use rounding_kyr alone for a display-only increment. Unrounded values come from the model, never the claim. Endpoint origins always refer to the evaluated interval; check `domain_m`, `zero_m` and `excluded_m`. Extending past the saved domain requires explicit `outside: "linear_extrapolate"`. No jumps or uncertainty are inferred.
 - Outputs are new runs with CSV tables, a JSON summary, PNG/SVG graphics and source hashes. Open the original tune ID to change the chronology. The two tools neither fit new models nor choose a winner.

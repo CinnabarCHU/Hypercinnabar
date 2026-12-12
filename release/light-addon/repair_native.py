@@ -96,7 +96,7 @@ def rebuild_payload(folder, upstream):
         sizes = {v['sha256']: v['bytes'] for v in files.values()}
         manifest['expanded_bytes'] = sum(v['bytes'] for v in files.values())
         manifest['unique_bytes'] = sum(sizes.values())
-        manifest['transport_patch'] = 'chronology-1'
+        manifest['transport_patch'] = 'chronology-1a'
         target = folder / 'payload.fixed.zip'
         with zipfile.ZipFile(target, 'w') as dest:
             entry(dest, 'manifest.json', json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode())
@@ -106,7 +106,7 @@ def rebuild_payload(folder, upstream):
                     raise ValueError('Payload checksum mismatch')
                 entry(dest, 'objects/' + digest, data)
     target.replace(payload)
-    meta.update(transport_patch='chronology-1', file_count=len(files), unique_objects=len(sizes),
+    meta.update(transport_patch='chronology-1a', file_count=len(files), unique_objects=len(sizes),
                 expanded_bytes=manifest['expanded_bytes'], payload_sha256=sha(payload.read_bytes()))
     meta_path.write_text(json.dumps(meta, indent=2) + '\n')
     return sha(wheel)

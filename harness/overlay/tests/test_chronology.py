@@ -27,6 +27,7 @@ def jobs(tmp_path, monkeypatch):
         path.parent.mkdir()
         path.write_text(f'0,-5\n1,{k}\n')
         data = dict(status='completed', run_id=rid, operation='tune', input_sha256=str(k)*64,
+                    effective_parameters={'endpoint_policy':'trim'},
                     artifacts={'age_model_csv': str(path)},
                     artifact_sha256={'age_model_csv': hashlib.sha256(path.read_bytes()).hexdigest()},
                     summary=dict(age_model=[[0, -5], [1, k]], period_kyr=5+k, time_unit='kyr',
@@ -62,4 +63,27 @@ def test_report_refuses_drift(jobs, alter):
         tools._write(tools._run_path(root, ids[0]) / 'result.json', job)
     with pytest.raises(ValueError, match='checksum|differ'):
         tools.dispatch('acycle_report_age_model', args, root)
+    assert len(calls)==1
+
+def test_display_rounding_works_without_a_claim(jobs, monkeypatch):
+    root, ids, _ = jobs
+    raw = dict(duration_kyr=9598.064, level_ages_kyr=[3453.63, 3686.19, 4152.95])
+    monkeypatch.setattr(tools, '_execute', lambda _: {'status': 'completed','summary':raw})
+    result = tools.dispatch('acycle_report_age_model', dict(run_id=ids[0], coordinate='height_up',
+                            relative_to='base', rounding_kyr=10),root)
+    s = tools._get(root, result['run_id'])['summary']
+    assert s['level_ages_kyr'] == raw['level_ages_kyr'] and 'display' not in raw
+    assert s['display']['level_ages_kyr']==['3450','3690','4150']
+    assert s['display']['duration_kyr']=='9600'
+
+
+def test_nested_reference_uses_the_same_provenance(jobs):
+    root, ids, calls = jobs
+    (root/'proxy.csv').write_text('0,3\n1,4\n')
+    args=dict(input_path='proxy.csv',parameters={'tuning_run_id':ids[0]})
+    rec=tools.dispatch('acycle_analyze',args,root)
+    assert rec['tuning_reference']['run_id']==ids[0]
+    assert calls[0]['parameters']['age_model']==[[0,-5],[1,1]]
+    with pytest.raises(ValueError,match='Conflicting'):
+        tools.dispatch('acycle_analyze', dict(args, tuning_run_id=ids[1]),root)
     assert len(calls)==1

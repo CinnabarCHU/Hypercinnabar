@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import math
+from decimal import Decimal, ROUND_HALF_UP
 import os
 from pathlib import Path
 
@@ -34,7 +35,7 @@ def specs():
     }
     report = {'run_id': {'type': 'string', 'description': 'One completed acycle_tune run. Never use a filter or comparison run ID.'},
               'claimed_duration_kyr': {'type': 'number', 'minimum': 0, 'description': 'Optional independent consistency check. Never rescales the model.'},
-              'rounding_kyr': {'type': 'number', 'minimum': 0, 'description': 'Display increment for the claim only. Compare within half this increment.'},
+              'rounding_kyr': {'type': 'number', 'minimum': 0, 'description': 'Display increment; optional even without a claim. If a claim is given, compare within half this increment. Raw ages are not changed.'},
               **shared}
     return [
         ('acycle_compare', 'Compare run metadata or set view=age_model for MATLAB age-model comparison: common endpoints, time spans, rates, extrapolation, age differences and same-duration linear baselines. No ranking or independent verification.', compare, ['run_ids']),
@@ -92,8 +93,6 @@ def run(root, args, report):
         raise ValueError('section_m must be strictly increasing')
     if not report and 'domain' in args and bool(section) != (args['domain'] == 'section'):
         raise ValueError('Use section_m only with domain=section')
-    if 'rounding_kyr' in args and 'claimed_duration_kyr' not in args:
-        raise ValueError('rounding_kyr only applies to claimed_duration_kyr')
     paths, refs = zip(*(_source(root, rid) for rid in ids))
     if not report and not args.get('same_section'):
         sources = {ref['source_sha256'] for ref in refs}
@@ -109,3 +108,15 @@ def run(root, args, report):
     # Full input matrices remain in this immutable run, not in the model's context.
     return {k: result[k] for k in ('run_id','status','operation','backend','summary',
                                     'artifacts','artifact_sha256','provenance')}
+
+def display(summary, increment):
+    """Format completed MATLAB outputs for chat. Never change the saved numeric table."""
+    step = Decimal(str(increment))
+    def label(x):
+        count = (Decimal(str(x))/step).to_integral_value(rounding=ROUND_HALF_UP)
+        return str(count * step)
+    levels = summary.get('level_ages_kyr', [])
+    if not isinstance(levels, list):
+        levels = [levels]
+    return dict(increment_kyr=increment, duration_kyr=label(summary['duration_kyr']),
+                level_ages_kyr=[label(x) for x in levels])

@@ -312,6 +312,10 @@ def _analyze(root, arguments, operation='analyze', *, steering=None, explicit_pa
         response = _execute(request)
         record.update({'status':'completed', 'result':response})
         record['summary'] = response.get('summary', {})
+        if operation == 'report_age_model' and parameters.get('rounding_kyr', 0) > 0:
+            from .chronology import display
+            record['summary'] = dict(record['summary'],
+                                     display=display(record['summary'], parameters['rounding_kyr']))
         if operation == 'tune':
             # A zero anchor at the first extremum need not be the start of the section.
             bounds = record['summary'].get('time_range_kyr')
@@ -514,6 +518,14 @@ def dispatch(name, args, workspace='.'):
                 'ends_with_newline':content.endswith((b'\r', b'\n')),
                 'matlab_accepts_original_newlines':True,
                 'note':'Structural preview only. line_count/logical_line_count use universal CR, CRLF and LF handling; they are text-line counts, not validated sample counts. MATLAB already reads these original newline formats: do not convert the file or use shell wc -l to reinterpret a CR-only file as one row. Numerical QA, including spacing, ranges, means, missing data and duplicate handling, belongs in MATLAB; do not recompute it using Python, awk or shell arithmetic. Use the completed MATLAB summary.input_rows/processed_rows for scientific row counts.'}
+    if name == 'acycle_analyze' and isinstance(args.get('parameters'), dict) and 'tuning_run_id' in args['parameters']:
+        # Accept the common nested spelling, without bypassing the standard ID/file checks.
+        params = dict(args['parameters'])
+        rid = params.pop('tuning_run_id')
+        if 'tuning_run_id' in args and args['tuning_run_id'] != rid:
+            raise ValueError('Conflicting tuning_run_id values; specify one at the top level')
+        _run_path(root, rid)
+        args = dict(args, tuning_run_id=rid, parameters=params)
     if name in {'acycle_analyze','acycle_swa','acycle_coco','acycle_ecoco','acycle_interpolate_pro','acycle_tune'}:
         return _analyze(root,args,name.removeprefix('acycle_'))
     if name == 'acycle_get_run':
