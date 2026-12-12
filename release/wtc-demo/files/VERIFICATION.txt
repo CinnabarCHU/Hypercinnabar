@@ -1,12 +1,14 @@
-Light 0.7.2-demo.3 · 2026-12-12
-https://github.com/CinnabarCHU/Hypercinnabar/actions/runs/48946437670
-受测源码：2cd7ddee30be0a6971363e4ec863db945d810275
+Acycle Agent Toolkit · Light 0.7.2-demo.4 · 2026-12-12
+测试记录：https://github.com/CinnabarCHU/Hypercinnabar/actions/runs/48948530919
+受测代码：a68de26e0781b0b4580bbd65b6e316d5e672ef01
 
-数据：真实下载 NOAA 研究 20450 的 8353 行记录，核对原件和 6111 个不同年龄。用官方 Harness 执行器测试人工/自动选择，测试端代选选项。第一次选择人工处理后暂停；选择自动后建立两个 641 行的共同网格文件并检查 Acycle 工作区显示。
-模型：DeepSeek Flash 成功选择 run + review=true。在实测读数的独立、多轮回放中，模型选中 execute、points + include_plot=true，并在给定脱敏的附件链接后原样保留了链接和对照表。回放包含程序编写的过渡消息，不是全程无人干预的 Mac 实测。模型解释仍需科学复核。
-回放 https://github.com/CinnabarCHU/Hypercinnabar/actions/runs/48947108484 ，源码 23e4fb40f6378a848ca8b6e66e5d1a36722d75dd。
-本地另核验选点 CSV 的导出和回传。
-MATLAB：Linux / Xvfb / R2024b。自动化脚本操作真实控件，展示时无相干结果。填入错误的 12.5 对模拟被拒绝，原窗仍可编辑。将 MC pairs 从 300 改至 500、最小显示周期从 4 改至 8 kyr、箭头阈值从 0.70 改至 0.65，核对读回及执行值。参数窗关闭，WTC 和 XWT 保留。用自动化鼠标事件点中 WTC 图的图层、热图、轮廓等共四处，得到 A–D，未使用坐标回退。在同一图改用 10–100 kyr、turbo 并关闭箭头后可再导出，四个标记仍可读，清空后数目为 0。
-数值：按本次导出的 WTC.mat 独立比对 A–D 的年龄、实际周期、相位、R²、阈值比、COI 和两个邻域的统计。主例 18–24 kyr 全有效区中位 R² 为 0.6447517319。
-本地：以本次实测输出回放官方 0.2.1-rc.3 与 0.2.2-rc.5 的会话和附件服务，确认选点详情进入模型可见文本，预览和 PNG、SVG、MAT、CSV 附件可取回且内容一致。模拟 macOS CLI 重复安装和移除，核对其他配置保持。未在实际 Mac 官方 App + R2024a 上连跑。
-Example/：参数窗截图、实测图、选点数据和 400ka.md 供彩排，不作为计算输入。未打包 NOAA 原始或预处理数据。临时测试产物保留 1 天。
+MATLAB R2024b / Linux / Xvfb，使用真实 Acycle 参数窗、键盘和鼠标事件（自动化）：
+1. 真实下载 NOAA 20450 记录并与 LR04 对齐。先验证人工预处理暂停，再自动准备两份 641 行输入；打开参数窗，不先算 WTC。错误 MC=12.5 被拒绝，保留原窗。
+2. 在 MC pairs 键入 500，不按 Tab；读回并从 Harness 执行。确认关闭参数窗、保留结果。选中 A–D，回传矩阵数据，重绘、清空。
+3. 再打开参数窗，选择“我自己点 Run，自动收图”，键入 350 不按 Tab，点击 Run by myself。确认当前调用实际收到手动计算，原图和数值文件可见。重复 execute 和 collect 都得到同一分析编号及文件路径。
+4. 另开一次审阅，关闭参数窗后等待结束，没有返回旧结果。
+5. 独立读取两次导出的 MAT 对照 MC pairs、相干矩阵和阈值比。Example/Controls.png 为参数窗，WTC 和 Picked 对应聊天执行 500 对模拟，Self.svg 对应手动 350 对；handoff.json 为读回记录。400ka.md 是彩排对照。
+
+Harness：测试程序代选两种原生选择题。0.2.1-rc.3 与 0.2.2-rc.5 官方会话组件均用先前实测结果回放，检查自动返回、选点文本、PNG/SVG/MAT/CSV 附件、桌面关闭后提取与重复执行的处理。模拟 macOS CLI 重复安装/卸载，核对原配置和普通插件保持。
+DeepSeek Flash 追问回放正确选择了 collect、execute 和 points，保留了标记 SVG 链接。最初的自然语言开窗选择在上一轮通过，本轮未通过严格断言，随后用固定 run + review=true 请求完成两种实际执行路径测试。首句彩排建议用 DEMO.txt 的显式提示。回放和桌面操作为分段测试。
+本次验证不等于在实际 macOS 官方 App 与 MATLAB R2024a 上整套彩排。测试产物保留一天。

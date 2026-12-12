@@ -1,5 +1,5 @@
-Acycle Agent Toolkit · Light 0.7.2-demo.3
-在 DeepSeek Harness 新建 Acycle WTC Demo 3 会话。可先用 Open-Acycle.command 预热。以下每个「」是一条单独消息。
+Acycle Agent Toolkit · Light 0.7.2-demo.4
+在 DeepSeek Harness 新建 Acycle WTC Demo 4 会话。可先用 Open-Acycle.command 预热。以下每个「」是一条单独消息。
 
 1｜取数（可选；主例支持直接从第 2 步开始）
 「请从 Acycle 找到 LR04，再从下面的 NOAA 链接下载中国石笋 δ¹⁸O，导入并刷新 Acycle 工作区，告诉我覆盖区间。先别预处理。
@@ -7,14 +7,21 @@ https://www.ncei.noaa.gov/pub/data/paleo/speleothem/asia/china/cheng2016composit
 
 2｜让助手准备好，再把控制权交给我
 「我准备对中国石笋和 LR04 做小波相干，请先在 Acycle 里展示参数，先不要计算，等我改完。请告诉我默认值和你改了什么。」
+彩排需要确保停在参数窗时，可在上述请求开头加「用 acycle_wtc_demo，action=run，dataset=china_lr04，review=true。」
 首次出现预处理问题，选“交给 DeepSeek 处理（推荐）”。观察文件列表、新增的两列数据和已经填好的参数窗。此时没有开始 WTC。
 想改走人工预处理：选“我自己在 Acycle 中处理”，按 README 的网格要求准备文件，再说「我处理好了。请使用我的石笋.txt 和我的LR04.txt，核对时间轴，先打开参数窗，等我确认再计算。」请替换为真实文件名。
 
 3｜编辑与执行
-建议把 MC pairs 300 改成 500，Min 4 改成 8，Phase R² ≥ 0.70 改成 0.65。改完按 Tab，保留参数窗口。
+建议把 MC pairs 300 改成 500，Min 4 改成 8，Phase R² ≥ 0.70 改成 0.65。无需专门按 Tab。
+
+方式 A｜先在 Harness 的执行选择题里选“我自己点 Run，自动收图”。然后直接点击参数窗右下角 Run by myself，等同一轮对话返回。此时不需要再发消息。
+
+方式 B｜选“我改好后发消息”。此时可先和 DeepSeek 讨论参数，也可以直接回到聊天：
 可选：「只读一下我在参数窗改了什么，先别运行。」
 「我改好了，按窗体当前参数执行，算完关闭参数窗，保留结果图，把 SVG 发我。」
-应看到参数窗关闭、WTC 与 XWT 图窗保留。聊天里有图像预览和附件。修改的是箭头显示门槛，不是显著性置信度。
+方式 C｜如果选了方式 B，之后临时直接点了 Run by myself，回到同一会话说「我自己已经跑好了，请取回刚才的结果，不要重算。」
+
+以上方式都应看到参数窗关闭、WTC 与 XWT 图窗保留。聊天里有图像预览和附件。修改的是箭头显示门槛，不是显著性置信度。
 
 4｜在 MATLAB 的 WTC 热图上点选，再回同一个会话
 依次点击 (355 ka, 23 kyr)、(400 ka, 23 kyr)、(400 ka, 41 kyr)、(440 ka, 41 kyr)，大致即可。看见 A–D 再提问。右键撤销上一个，Shift + 左键清空。

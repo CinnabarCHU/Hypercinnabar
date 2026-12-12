@@ -1,4 +1,4 @@
-# Light 0.7.2-demo.3 | 数据、方法与软件来源
+# Light 0.7.2-demo.4 | 数据、方法与软件来源
 
 ## 数据来源与配对
 
@@ -27,3 +27,7 @@ NOAA 原文记录了接段：384 ka 以前的既有材料和更老的三宝洞�
 Grinsted, Moore & Jevrejeva (2004)，https://doi.org/10.5194/npg-11-561-2004 。
 Crosswavelet and wavelet coherence software were provided by A. Grinsted.
 波形相干代码的 MIT 许可和署名保留在原始 MATLAB 源文件中。
+
+## Demo 4 的执行与返回
+
+手动按钮和聊天执行在同一桌面调用 demoRun，执行前先提交当前编辑，再校验输入文件的 SHA-256 与参数。执行者由工具标注为 user 或 harness；这是触发来源，和预处理时选择谁来处理相互独立。完成时将计算编号和文件写在工作区的本次分析目录内，最后原子写入完成记录。选择自动收图时，本地插件只等待该次审阅的完成记录，不轮询模型。点选通过 figure 鼠标事件记录在当前 WTC 图上，点选不会发起新模型回合。
