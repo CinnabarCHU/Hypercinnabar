@@ -44,10 +44,17 @@ try{
  for(const name of ['dsh-user-questions','dsh-tool-ask-user']){
    const service=await load(name);await ctx.plugin(service.default??service,{})
  }
- let questions=0,decision=1
+ let questions=0,decision=1,reviews=0
  ctx.on('user-questions/request',async req=>{
-   questions++
    const q=req.questions[0]
+   if(q.id==='review_wtc'){
+     assert.ok(q.question.includes('MC')&&q.options[1].label.includes('Run'))
+     const idx=reviews++===0?0:1
+     if(idx)await writeFile(join(state,reviews===2?'manual.now':'cancel.now'),'1')
+     console.log('Review choice:',reviews,idx)
+     return {answers:[{id:q.id,selected:[q.options[idx].label]}]}
+   }
+   questions++
    assert.ok(q.question.includes('641')&&q.options.length===2)
    console.log('Official question, controlled response',questions,decision)
    return {answers:[{id:q.id,selected:[q.options[decision].label]}]}
@@ -89,6 +96,7 @@ try{
  assert.equal(check.current.min_period,8);assert.equal(check.current.phase_threshold,.65)
  console.log('Ready for execution:',JSON.stringify(check.human_changes))
  const a=await call({action:'execute',show_result:true})
+ assert.equal(a.executed_by,'harness');assert.equal(a.analysis_id,review.review_id)
  assert.equal(a.n,641);assert.ok(Math.abs(a.median_R2-.6447517319)<1e-5)
  assert.ok(a.form_closed);assert.equal(a.parameters.monte_carlo,500)
  assert.equal(a.selection_count,0);assert.equal(questions,2)
@@ -113,6 +121,27 @@ try{
  const last=await call({action:'export'})
  assert.equal(last.figure,a.figure);assert.equal(last.selection_count,4);assert.equal((await call({action:'clear_points'})).selection_count,0);assert.equal(last.arrows,false)
  await copyFile(b.artifacts.png,join(evidence,'restyle.png'))
+ const own=await call(plan.args)
+ assert.equal(own.executed_by,'user')
+ assert.equal(own.action,'wait')
+ assert.equal(own.review.human_changes.monte_carlo.to,350)
+ assert.equal(own.parameters.monte_carlo,350)
+ assert.notEqual(own.analysis_id,a.analysis_id)
+ const again=await call({action:'execute'})
+ const fetched=await call({action:'collect'})
+ for(const r of [again,fetched]){
+    assert.equal(r.analysis_id,own.analysis_id)
+    assert.equal(r.artifacts.mat,own.artifacts.mat)
+    assert.equal(r.reused,true)
+ }
+ await copyFile(own.artifacts.mat,join(evidence,'Self.mat'))
+ await copyFile(own.artifacts.svg,join(evidence,'Self.svg'))
+ await writeFile(join(evidence,'handoff.json'),JSON.stringify({manual:own.review,chat:a.review,origin:own.executed_by,autoReceived:own.action,reused:again.reused},null,2))
+ console.log('Automatic return and manual retrieval verified; same analysis and file, 350 pairs.')
+ const closed=await call(plan.args)
+ assert.equal(closed.stage,'review_closed')
+ assert.equal((await call({action:'collect'})).stage,'review_closed')
+ console.log('Cancellation verified; no stale result')
  await writeFile(join(evidence,'verification.json'),JSON.stringify({model:plan.mode,first:a.median_R2,nativeQuestions:questions,workspaceVerified:true,sameWindow:true,svgMatched:true,preview:true,attachmentSink:'controlled'},null,2))
  await writeFile(join(state,'client.ok'),'1')
 }finally{await writeFile(join(state,'client.done'),'1');await ctx.fiber.dispose()}

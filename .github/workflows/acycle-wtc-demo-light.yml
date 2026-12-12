@@ -1,13 +1,13 @@
-name: Acycle | Light 0.7.2-demo.3 desktop
+name: Acycle | Light 0.7.2-demo.4 desktop
 on:
   push:
-    branches: [test/light-072-demo3-gui-20261212]
+    branches: [test/light-072-demo4-manual-20261212]
     paths: ['release/wtc-demo/**','.github/workflows/acycle-wtc-demo-light.yml']
 permissions:
   contents: read
 jobs:
   desktop:
-    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/light-072-demo3-gui-20261212'
+    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/light-072-demo4-manual-20261212'
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m pip install --quiet numpy scipy
           python release/wtc-demo/build.py "$RUNNER_TEMP/demo for Li"
-          echo "DEMO_ROOT=$RUNNER_TEMP/demo for Li/Acycle_Harness_Light_0.7.2-demo.3" >> "$GITHUB_ENV"
+          echo "DEMO_ROOT=$RUNNER_TEMP/demo for Li/Acycle_Harness_Light_0.7.2-demo.4" >> "$GITHUB_ENV"
           npm ci --prefix release/light-addon/validation-022 --ignore-scripts --no-fund --no-audit
           npm install --prefix release/light-addon/validation-022 --no-save --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh-tool-ask-user@0.2.2-rc.5 @deepseek-ai/dsh-user-questions@0.2.2-rc.5
       - uses: matlab-actions/setup-matlab@v2

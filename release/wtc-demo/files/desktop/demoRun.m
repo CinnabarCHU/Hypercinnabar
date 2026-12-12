@@ -1,5 +1,8 @@
 function result=demoRun(main,workspace,q,out)
 % The assigned Acycle desktop owns the UI, the cached coefficients and the export.
+assert(~isappdata(main,'WTCBusy'),'An Acycle operation is in progress.');
+setappdata(main,'WTCBusy',true);
+unlock=onCleanup(@()releaseLock(main)); %#ok<NASGU>
 guard=accompat.masterPath(); %#ok<NASGU>
 before=findall(groot,'Type','figure');
 restore=onCleanup(@()acgui.scopeMaster(before)); %#ok<NASGU>
@@ -46,38 +49,58 @@ if isRun
     if ~isfield(ctx,'path_temp'),ctx.path_temp=tempdir;end
     ctx.demoOptions=q;
     ui=demoWaveletGUI(ctx);
-    waiting=struct('ui',ui,'q',q,'seed',seed,'window',ui.Number);
+    waiting=struct('ui',ui,'q',q,'seed',seed,'window',ui.Number,'out',out);
     setappdata(main,'PendingWTC',waiting);
+    if q.review
+        h=acgui.state(ui);
+        set(h.pushbutton2,'Enable','on','Callback',@(src,evt)manualRun(main,workspace,ui,q.request_id));
+        set(ui,'CloseRequestFcn',@(src,evt)cancelReview(main,ui,out),'Visible','on');
+        drawnow
+    end
 end
 if isRun || any(strcmp(q.action,{'inspect','execute'}))
     assert(~isempty(waiting)&&isgraphics(waiting.ui),'Review window closed. Ask to open parameters again.');
     assert(strcmp(waiting.q.owner,q.owner),'Review belongs to another session.');
+    if isfield(q,'review_id'),assert(strcmp(q.review_id,waiting.q.request_id),'Stale review.');end
     ui=waiting.ui; h=acgui.state(ui);
+    if ~isRun
+        % Commit a still-focused native text edit without requiring Tab.
+        uicontrol(h.pushbutton2);drawnow;pause(.06);drawnow;
+        assert(isgraphics(ui),'Review was closed.');
+    end
     [r,p]=summary(ui,h,waiting);
+    r.review_id=waiting.q.request_id;
     if (isRun && q.review) || strcmp(q.action,'inspect')
         result=r;return
     end
     assert(isempty(r.validation_error),r.validation_error);
     opts=waiting.q;
     checkData(opts,workspace);
+    out=waiting.out;
     if ~isRun && isfield(q,'show_result'),opts.show_result=q.show_result;end
     beforeRun=r; beforeRun.stage='executed';
+    beforeRun.executed_by='harness';
+    if isfield(q,'from_button')&&q.from_button,beforeRun.executed_by='user';end
     oldrng=rng;reset=onCleanup(@()rng(oldrng)); %#ok<NASGU>
     rng(waiting.seed,'twister');
     controls=findall(ui,'Enable','on','Type','uicontrol');
     set(controls,'Enable','inactive');
+    originalClose=ui.CloseRequestFcn;
     set(ui,'CloseRequestFcn',@(src,evt)disp('WTC in progress.'));
+    set(h.pushbutton2,'String','Running...');
+    drawnow
     try
         h=compute(h);
         h.edit1=struct('String',r.series_1);h.edit2=struct('String',r.series_2);
         h=demoRedraw(h,p);
         data=struct('cache',h,'params',p,'review',beforeRun,'dataset',opts.dataset,...
-            'window',waiting.window,'owner',q.owner,'visible',opts.show_result,'job',q.request_id);
+            'window',waiting.window,'owner',q.owner,'visible',opts.show_result,'job',opts.request_id);
         attach(data);
         result=saveLive(data,out);
     catch err
         if isgraphics(ui)
-            set(ui,'CloseRequestFcn','closereq','Visible','on');
+            set(ui,'CloseRequestFcn',originalClose,'Visible','on');
+            set(h.pushbutton2,'String','Run by myself');
             set(controls(isgraphics(controls)),'Enable','on');
         end
         rethrow(err)
@@ -85,6 +108,12 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
     delete(ui);rmappdata(main,'PendingWTC');
     result.form_closed=~isgraphics(ui);
     setappdata(main,'ActiveWTC',data);
+    if opts.review
+        if strcmp(beforeRun.executed_by,'user')
+            result.workspace_display=publishManual(main,workspace,data,out);
+        end
+        signalReview(out,result);
+    end
     return
 end
 data=getappdata(main,'ActiveWTC');
@@ -181,6 +210,7 @@ ok=period(:)>=band(1) & period(:)<=band(2) & period(:)<=coi(:)';
 assert(any(ok,'all')&&all(isfinite(R2(ok))),'No valid WTC cells.');
 result=demoEvidence(wtc,d);
 result.review=d.review;result.review.computed=true;result.form_closed=true;
+result.executed_by=d.review.executed_by;
 result.median_R2=median(R2(ok));result.coverage95=mean(ratio95(ok)>1);
 result.band_kyr=band;result.n=numel(age);
 result.window=d.window;result.figure=wtc.Number;result.visible=strcmp(wtc.Visible,'on');
@@ -189,4 +219,53 @@ first=d.review.series_1;second=d.review.series_2;parameters=d.params;points=resu
 print(wtc,fullfile(out,'WTC.svg'),'-dsvg','-painters');
 print(wtc,fullfile(out,'WTC.png'),'-dpng','-r150');
 save(fullfile(out,'WTC.mat'),'R2','age','period','phase','coi','ratio95','band','first','second','parameters','points','-v7');
+end
+
+function releaseLock(main)
+if isgraphics(main)&&isappdata(main,'WTCBusy'),rmappdata(main,'WTCBusy');end
+end
+
+function manualRun(main,workspace,ui,id)
+if ~isgraphics(main)||~isgraphics(ui)||isappdata(main,'WTCBusy'),return;end
+w=getappdata(main,'PendingWTC');
+if isempty(w)||~isequal(w.ui,ui)||~strcmp(id,w.q.request_id),return;end
+q=struct('owner',w.q.owner,'review_id',id,'action','execute','show_result',true,'from_button',true);
+try
+    demoRun(main,workspace,q,w.out);
+catch err
+    if isgraphics(ui)
+        set(findall(ui,'Tag','WTCInstructions'),'String',{'Check your edits.';'Try again here';'or in chat.'});
+    end
+    errordlg(err.message,'Acycle | Run by myself','non-modal');
+end
+end
+function cancelReview(main,ui,out)
+if isgraphics(main)
+    w=getappdata(main,'PendingWTC');
+    if ~isempty(w)&&isequal(w.ui,ui)
+        rmappdata(main,'PendingWTC');
+        signalReview(out,struct('stage','review_closed','analysis_id',w.q.request_id));
+    end
+end
+delete(ui);
+end
+function signalReview(out,record)
+path=fullfile(fileparts(out),'completed.json');
+tmp=[path '.tmp'];fid=fopen(tmp,'w','n','UTF-8');
+assert(fid>=0,'Could not record the WTC result.');
+fprintf(fid,'%s',jsonencode(record));fclose(fid);movefile(tmp,path,'f');
+end
+function v=publishManual(main,workspace,d,out)
+try
+    for ext={'png','svg','mat'}
+        dst=fullfile(workspace,[d.dataset '-WTC-' d.job '.' ext{1}]);
+        assert(~isfile(dst)&&~isfolder(dst),'Output file already exists.');
+        copyfile(fullfile(out,['WTC.' ext{1}]),dst);
+    end
+    ctx=acgui.state(main);if ~isfield(ctx,'val1'),ctx.val1=1;end
+    acgui.refresh(ctx,workspace);drawnow;
+    v=struct('refreshed',true);
+catch e
+    v=struct('refreshed',false,'warning',e.message);
+end
 end

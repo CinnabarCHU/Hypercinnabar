@@ -1,5 +1,5 @@
 """Typed local WTC transport. Only study.obtain downloads the pinned NOAA record."""
-import os, sys, json, uuid, subprocess, time, hashlib, fcntl
+import re, os, sys, json, uuid, subprocess, time, hashlib, fcntl
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).absolute().parent.resolve()
@@ -8,7 +8,7 @@ import runpy
 study=runpy.run_path(str(ROOT/'study.py'))
 def read(p):return json.loads(p.read_text(encoding='utf8'))
 def write(p,data):
-    temp=p.with_suffix('.tmp')
+    temp=p.with_suffix('.'+uuid.uuid4().hex+'.tmp')
     temp.write_text(json.dumps(data,ensure_ascii=False,allow_nan=False),encoding='utf8')
     temp.replace(p)
 def validate(a):
@@ -106,6 +106,73 @@ def point_context(result):
             k:round(rows[-1][k]-rows[0][k],5)
             for k in ('at_23','at_41') if rows[-1][k] is not None and rows[0][k] is not None}
     return result
+def ticket(cfg):
+    name=hashlib.sha256(cfg['owner'].encode()).hexdigest()
+    return STATE/('review-'+name+'.json')
+def active(cfg,ws,expected=None):
+    marker=ticket(cfg)
+    if not marker.is_file():raise ValueError('No review in this chat. Open a parameter preview first.')
+    t=read(marker);rid=t['id']
+    if not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}',rid) or (expected and rid!=expected):
+        raise ValueError('This form was superseded. Check the current review.')
+    run=ws/'.acycle'/'runs'/rid
+    if not (run/'outputs').resolve().is_relative_to(ws) or run.is_symlink():raise ValueError('Invalid review')
+    request=read(run/'request.json')
+    if request['options']['owner']!=cfg['owner'] or not request['options'].get('review'):
+        raise ValueError('Review belongs to another session.')
+    return t,run,request
+def collect(cfg,ws,action,expected=None):
+    t,run,req=active(cfg,ws,expected)
+    finished=run/'completed.json'
+    stop=time.monotonic()+(600 if action=='wait' else 0)
+    while not finished.is_file():
+        folder=current()
+        if not folder or folder.name!=t['desktop']:
+            return dict(status='completed',stage='review_closed',instruction='专用桌面已关闭，未收到本次完成记录。')
+        if time.monotonic()>=stop:
+            return dict(status='completed',stage='awaiting_review',review_id=t['id'],computed=False,
+                instruction='仍在等你操作，没有再次计算。运行后告诉我“取回刚才的结果”即可。')
+        time.sleep(.3)
+    record=read(finished)
+    if record.get('analysis_id')!=t['id']:raise ValueError('Mismatched analysis id.')
+    if record.get('stage')=='review_closed':return dict(status='completed',stage='review_closed',instruction='参数窗已关闭，本次没有运行。')
+    if action=='inspect':return dict(status='completed',action='inspect',stage='already_executed',review=record['review'],analysis_id=t['id'],executed_by=record['executed_by'])
+    record['reused']=action!='execute' or record['executed_by']=='user'
+    return deliver(cfg,ws,dict(action=action),req.get('data'),record,run)
+
+def deliver(cfg,ws,a,prep,record,run):
+    rid=run.name;out=run/'outputs'
+    files={k:str(out/('WTC.'+k)) for k in ('png','svg','mat')}
+    for k,v in files.items():
+        f=Path(v)
+        if not f.is_file() or f.stat().st_size<256 or f.is_symlink():raise RuntimeError('Missing WTC.'+k)
+    if b'<svg' not in Path(files['svg']).read_bytes()[:4096]:raise ValueError('SVG validation failed')
+    if record.get('points'):
+        import csv
+        table_file=out/'WTC.csv'
+        with table_file.open('x',encoding='utf-8-sig',newline='') as f:
+            writer=csv.writer(f)
+            fields=('id','age_ka','period_kyr','R2','ratio95','within_coi','phase_deg')
+            writer.writerow([*fields,'R2_23','R2_41','n95_18_24','valid_18_24','n95_36_46','valid_36_46'])
+            for p in sorted(record['points'],key=lambda z:-z['age_ka']):
+                row=[p[k] for k in fields]+[p[k]['R2'] if p[k]['within_coi'] else None for k in ('at_23','at_41')]
+                for k in ('band_18_24','band_36_46'):
+                    n=p[k]['cells'];row.extend([round(p[k]['above95_fraction']*n) if n else 0,n])
+                writer.writerow(row)
+        files['csv']=str(table_file)
+    value=dict(status='completed',run_id=rid,artifacts=files,action=a['action'],**record)
+    if prep:value['preparation']=prep
+    # Keep immutable run files for the session, plus visible, per-run working copies.
+    for ext,f in files.items():
+        study['emit'](ws,value['dataset']+'-WTC-'+rid+'.'+ext,Path(f).read_bytes())
+    if not record.get('workspace_display'):
+        try:
+            value['workspace_display']=perform(cfg,ws,{'action':'refresh'})
+        except Exception as e:
+            value['workspace_display']={'warning':str(e)[:200]}
+    write(run/'result.json',value)
+    return value
+
 def perform(cfg,ws,a,prep=None):
     folder=start(cfg,a['action'] in ('run','refresh'))
     rid=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ-')+uuid.uuid4().hex[:12]
@@ -122,44 +189,25 @@ def perform(cfg,ws,a,prep=None):
             if time.monotonic()>stop or current()!=folder:raise TimeoutError('Desktop closed or timed out; inspect the desktop before retrying.')
             time.sleep(.25)
         record=read(reply)
-        if not record.pop('ok'):raise RuntimeError(record.get('message','Desktop error'))
+        if not record.pop('ok'):
+            if a['action'] in ('execute','inspect') and (ws/'.acycle'/'runs'/a['review_id']/'completed.json').is_file():
+                return collect(cfg,ws,a['action'],a['review_id'])
+            raise RuntimeError(record.get('message','Desktop error'))
         if a['action']=='refresh':
             return record
+        if a['action']=='run' and record.get('stage')=='awaiting_review':
+            assert record['review_id']==rid
+            write(ticket(cfg),dict(id=rid,desktop=folder.name))
         point_context(record)
         if record.get('stage')=='awaiting_review' or a['action'] in ('points','clear_points') and not a.get('include_plot',False):
             value=dict(status='completed',action=a['action'],**record)
             if prep:value['preparation']=prep
             write(run/'result.json',value)
             return value
-        files={k:str(out/('WTC.'+k)) for k in ('png','svg','mat')}
-        for k,v in files.items():
-            f=Path(v)
-            if not f.is_file() or f.stat().st_size<256 or f.is_symlink():raise RuntimeError('Missing WTC.'+k)
-        if b'<svg' not in Path(files['svg']).read_bytes()[:4096]:raise ValueError('SVG validation failed')
-        if record.get('points'):
-            import csv
-            table_file=out/'WTC.csv'
-            with table_file.open('x',encoding='utf-8-sig',newline='') as f:
-                writer=csv.writer(f)
-                fields=('id','age_ka','period_kyr','R2','ratio95','within_coi','phase_deg')
-                writer.writerow([*fields,'R2_23','R2_41','n95_18_24','valid_18_24','n95_36_46','valid_36_46'])
-                for p in sorted(record['points'],key=lambda z:-z['age_ka']):
-                    row=[p[k] for k in fields]+[p[k]['R2'] if p[k]['within_coi'] else None for k in ('at_23','at_41')]
-                    for k in ('band_18_24','band_36_46'):
-                        n=p[k]['cells'];row.extend([round(p[k]['above95_fraction']*n) if n else 0,n])
-                    writer.writerow(row)
-            files['csv']=str(table_file)
-        value=dict(status='completed',run_id=rid,artifacts=files,action=a['action'],**record)
-        if prep:value['preparation']=prep
-        # Keep immutable run files for the session, plus visible, per-run working copies.
-        for ext,f in files.items():
-            study['emit'](ws,value['dataset']+'-WTC-'+rid+'.'+ext,Path(f).read_bytes())
-        try:
-            value['workspace_display']=perform(cfg,ws,{'action':'refresh'})
-        except Exception as e:
-            value['workspace_display']={'warning':str(e)[:200]}
-        write(run/'result.json',value)
-        return value
+        if a['action']=='execute':
+            return collect(cfg,ws,'execute',a['review_id'])
+        if a['action']=='run':ticket(cfg).unlink(missing_ok=True)
+        return deliver(cfg,ws,a,prep,record,run)
     finally:
         request.unlink(missing_ok=True);reply.unlink(missing_ok=True)
 def main():
@@ -170,17 +218,25 @@ def main():
     if mode=='check':
         if not os.access(cfg['matlab'],os.X_OK):raise ValueError('Check MATLAB executable')
         return dict(inputs='verified',desktop_connected=bool(current()),matlab=cfg['matlab'],workspace=str(ws))
-    with (STATE/'desktop.lock').open('a') as fd:
-        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:raise RuntimeError('The desktop is busy. Wait for the current analysis.')
-        if mode=='warm':start(cfg);return dict(desktop_ready=True)
+    if mode=='call':
         q=json.load(sys.stdin)
         if not isinstance(q,dict):raise ValueError('Expected named arguments')
         act=q.get('action','run')
         cfg['owner']=str(q.pop('_owner','local'))
+        if act in ('wait','collect'):return collect(cfg,ws,act,q.get('_review_id'))
+    with (STATE/'desktop.lock').open('a') as fd:
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:raise RuntimeError('The desktop is busy. Wait for the current analysis.')
+        if mode=='warm':start(cfg);return dict(desktop_ready=True)
         show=q.pop('show_workspace',False)
         if act in ('inspect','execute','points','clear_points'):
             opts={'action':act}
+            if act in ('inspect','execute'):
+                t,run,_=active(cfg,ws)
+                opts['review_id']=t['id']
+                if (run/'completed.json').is_file():return collect(cfg,ws,act,t['id'])
+                folder=current()
+                if not folder or folder.name!=t['desktop']:raise ValueError('The original Acycle desktop was closed.')
             for key in ('show_result','include_plot'):
                 if key in q:
                     if type(q[key]) is not bool:raise ValueError('Boolean expected: '+key)

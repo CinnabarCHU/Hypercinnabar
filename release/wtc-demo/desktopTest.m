@@ -3,7 +3,7 @@ root=getenv('DEMO_ROOT');addpath(root);
 state=fullfile(root,'state');main=start_acycle;
 evidence=fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))),'wtc-evidence');
 if ~isfolder(evidence),mkdir(evidence);end
-elapsed=tic;edited=false;clicked=false;invalid=false;
+elapsed=tic;edited=false;clicked=false;invalid=false;ran=false;cancelled=false;
 while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
     pause(.15);drawnow;
     if ~invalid&&isfile(fullfile(state,'invalid.now'))
@@ -17,11 +17,11 @@ while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
         assert(strcmp(ui.Visible,'on')&&~isfield(h,'Rsq')&&isempty(getappdata(main,'ActiveWTC')));
         assert(strcmp(h.edit11.String,'12.5')&&isempty(h.edit11.Callback));
         assert(contains(h.edit1.String,'Cheng')&&contains(h.edit2.String,'LR04'));
-        h.edit11.String='500';h.edit3.String='8';h.edit10.String='0.65';
-        drawnow;pause(.2);
+        h.edit11.String='300';h.edit3.String='8';h.edit10.String='0.65';
+        typeMC(ui,h,'500');
         assert(isempty(getappdata(main,'ActiveWTC')));
         try
-            figure(ui);drawnow;pause(.25);
+            drawnow;pause(.25);
             capture=getframe(ui);imwrite(capture.cdata,fullfile(evidence,'Controls.png'));
         catch err
             disp(err.identifier)
@@ -72,12 +72,32 @@ while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
         assert(numel(findall(ax,'Tag','PickedWTC'))==8);
         clicked=true;flag(state,'picked');
     end
+    if ~ran&&isfile(fullfile(state,'manual.now'))
+        prior=getappdata(main,'ActiveWTC');
+        assert(~prior.params.arrows&&prior.params.max_period==100&&prior.params.min_period==10);
+        w=getappdata(main,'PendingWTC');form=w.ui;
+        h=acgui.state(form);assert(strcmp(h.pushbutton2.String,'Run by myself'));
+        typeMC(form,h,'350');ran=true;
+        pressAt(java.awt.Robot(),form,h.pushbutton2);
+        for tries=1:300
+            if ~isgraphics(form),break;end
+            pause(.1);drawnow;
+        end
+        assert(~isgraphics(form),'Button did not complete.');
+        d=getappdata(main,'ActiveWTC');
+        assert(strcmp(d.review.executed_by,'user')&&d.params.monte_carlo==350);
+        assert(isfile(fullfile(root,'workspace',[d.dataset '-WTC-' d.job '.svg'])));
+        disp('Manual button verified: 350, chart retained, workspace updated.');
+    end
+    if ~cancelled&&isfile(fullfile(state,'cancel.now'))
+        w=getappdata(main,'PendingWTC');close(w.ui);cancelled=true;
+    end
 end
 assert(isfile(fullfile(state,'client.ok')),'Client failed; inspect the bridge log');
 assert(clicked&&edited&&~isgraphics(ui));
 assert(ok,'Synthetic coordinates alone do not verify the desktop mouse path.');
 d=getappdata(main,'ActiveWTC');
-assert(~d.params.arrows&&d.params.max_period==100&&d.params.min_period==10);
+assert(ran&&cancelled&&d.params.monte_carlo==350);
 assert(isgraphics(d.cache.figwave)&&isgraphics(d.cache.figxwt));
 ctx=acgui.state(main);listing=cellstr(ctx.listbox_acmain.String);
 assert(any(contains(listing,'-WTC-'))&&any(contains(listing,'Cheng2016-mean.txt')));
@@ -85,4 +105,25 @@ disp('Form closed, WTC and XWT retained, redrawn after close, workspace verified
 end
 function flag(folder,name)
 fid=fopen(fullfile(folder,name),'w');fclose(fid);
+end
+function typeMC(ui,h,number)
+figure(ui);uicontrol(h.edit11);drawnow;pause(.35);
+bot=java.awt.Robot();bot.setAutoDelay(50);
+pressAt(bot,ui,h.edit11);
+bot.keyPress(17);bot.keyPress(65);bot.keyRelease(65);bot.keyRelease(17);
+for k=double(number)
+    bot.keyPress(k);bot.keyRelease(k);
+end
+drawnow;pause(.35);
+disp(['Typed MC without Tab: ' number]);
+end
+
+function pressAt(bot,ui,ctrl)
+old=get(groot,'Units');set(groot,'Units','pixels');s=get(groot,'ScreenSize');set(groot,'Units',old);
+u=ui.Units;ui.Units='pixels';fp=ui.Position;ui.Units=u;
+cp=getpixelposition(ctrl,true);
+x=fp(1)+cp(1)+cp(3)/2-2;
+y=s(4)-(fp(2)+cp(2)+cp(4)/2-2);
+bot.mouseMove(round(x),round(y));pause(.25);
+bot.mousePress(1024);pause(.1);bot.mouseRelease(1024);pause(.4);drawnow;
 end

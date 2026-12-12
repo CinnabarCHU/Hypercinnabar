@@ -22,6 +22,7 @@ disp('Acycle WTC Demo ready.');
 end
 
 function poll(main,cfg,folder)
+if ~isgraphics(main)||isappdata(main,'WTCBusy'),return;end
 items=dir(fullfile(folder,'*.request'));
 if isempty(items),return;end
 for f=reshape(items,1,[])
