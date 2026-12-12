@@ -257,6 +257,13 @@ def _request(root, role, args):
                 raise ValueError("The source runs and plot selector must agree")
             if not helper and "plt" not in args and "params" not in args:
                 raise ValueError("Supply plot settings in plt or a helper_run_id")
+            if selector == "PowerSpectrum" and "plt" in payload:
+                # A caller supplying plt replaces the *entire* helper branch, including its operation.
+                # For this pinned menu restore only the missing display defaults, never analysis data.
+                plt = dict(payload["plt"])
+                plt.setdefault("operation", selector)
+                plt.setdefault("swaSelection", [1, *range(3, 11)])
+                payload["plt"] = plt
             payload["target_kind"] = args.get("target", "original")
             if payload["target_kind"] not in ("original", "figure", "axes"):
                 raise ValueError("target must be original, figure or axes")
@@ -428,7 +435,7 @@ def schemas():
         ),
         spec(
             "plotter",
-            "Render saved MATLAB results. Supply a helper_run_id or full plt, plus analyzer_run_id or res when needed. Explicit branches replace the corresponding full branch. For multi-panel axes use plt.panel.",
+            "Render saved MATLAB results. Supply a helper_run_id or full plt, plus analyzer_run_id or res when needed. Explicit branches replace the corresponding full branch. PowerSpectrum with SWA and target=figure: choose plt.figureIndex (1 for power, 2 for SWA). For multi-panel axes use plt.panel.",
             {
                 "menu": string,
                 "helper_run_id": string,

@@ -36,6 +36,8 @@ ARGUMENT_KINDS = ('literal', 'input', 'array', 'struct', 'cell', 'ref', 'complex
 
 
 def _public_matches(entries, name):
+    if isinstance(name, str):
+        name = name.removesuffix('.m')
     if not isinstance(name, str) or not IDENT.fullmatch(name):
         return []
     return [e for e in entries if e['visibility'] == 'public' and e['name'] == name]
@@ -49,12 +51,31 @@ def _entry_error(entries, name):
             'public .m path. Private helpers require their owner; arbitrary scripts and eval are unavailable.')
 
 
+BANDPASS = 'code/seriesanalysis/acycleBandpassFilter.m'
+GAUSS = 'code/seriesanalysis/gaussfilter.m'
+BAND_KEYS = ('method', 'lower_frequency', 'upper_frequency', 'rolloff_exponent')
+BAND_HINT = ('Case-sensitive options: method, lower_frequency, upper_frequency; '
+             'optional rolloff_exponent only for taner_hilbert. Output 1 is a struct. '
+             'Use ref.series="filtered" for [coordinate,filtered] or ref.series="envelope" '
+             'for [coordinate,envelope] (e.g. getpks).')
+GAUSS_HINT = ('gaussfilter takes a single value vector, e.g. input columns=[2], not an N-by-2 series. '
+              'Use acycleBandpassFilter for [coordinate,value] input and envelope output.')
+
+
 def _call_guide(entry):
     if entry['visibility'] != 'public':
         return 'Private helper: call its public owner.'
     if entry['kind'] == 'script':
         return 'Use action=script with this exact entrypoint, typed workspace and output variable names in outputs.'
-    return {
+    if entry['id'] == BANDPASS:
+        params = dict(method='taner_hilbert', lower_frequency=0.08, upper_frequency=0.17, rolloff_exponent=12)
+        return {
+            'instructions': BAND_HINT + ' Replace the example edges with frequencies in cycles per coordinate unit below Nyquist.',
+            'step': {'id': 'band', 'action': 'call', 'entrypoint': BANDPASS, 'nargout': 1, 'arguments': [
+                dict(kind='input', name='series', format='matrix', columns=[1,2]),
+                dict(kind='struct', fields={k:dict(kind='literal', value=v) for k,v in params.items()})]},
+            'next_argument': dict(kind='ref', step='band', output=1, series='envelope')}
+    guide = {
         'step': {'id': 'calc', 'action': 'call', 'entrypoint': entry['id'],
                  'arguments': [], 'nargout': int(bool(entry['outputs']))},
         'instructions': 'Fill arguments in signature order. Set nargout for the required return count; '
@@ -64,6 +85,10 @@ def _call_guide(entry):
                      {'kind': 'struct', 'fields': {'option': {'kind': 'literal', 'value': 1}}},
                      {'kind': 'ref', 'step': 'earlier', 'output': 1}],
     }
+    if entry['id'] == GAUSS:
+        guide['instructions'] = GAUSS_HINT
+        guide['examples'][0]['columns'] = [2]
+    return guide
 
 
 def discover(args):
@@ -78,6 +103,11 @@ def discover(args):
             if len(matches) != 1:
                 raise ValueError(_entry_error(data['entries'], args['entrypoint']))
             entry = matches[0]
+        if entry['id'] == BANDPASS:
+            help_text = entry['help']
+            for key in BAND_KEYS:
+                help_text = help_text.replace(key.upper(), key)
+            entry = dict(entry, help=help_text)
         return {'revision': data['revision'], 'entry': entry, 'call_guide': _call_guide(entry),
                 'runtime_validated': False, 'native_contract': 'docs/NATIVE_API.md'}
     query = args.get('query', '').casefold()
@@ -164,7 +194,9 @@ def validate_value(value, entries, available, inputs, depth=0):
         if 'columns' in value:
             _indices(value['columns'])
     elif kind in {'ref', 'figure'}:
-        _keys(value, ('kind', 'step'), ('output', 'fields', 'columns') if kind == 'ref' else ('index', 'fields', 'columns'))
+        _keys(value, ('kind', 'step'), ('output', 'fields', 'columns', 'series') if kind == 'ref' else ('index', 'fields', 'columns'))
+        if 'series' in value and ('fields' in value or value['series'] not in ('filtered','envelope')):
+            raise ValueError('ref.series requires filtered or envelope, without fields')
         if value['step'] not in available:
             raise ValueError('References must select a completed earlier step')
         if kind == 'ref':
@@ -260,6 +292,12 @@ def validate_plan(args):
                         validate_value(value, entries, available, inputs)
                     except ValueError as exc:
                         raise ValueError(f"{step['id']} argument {position}: {exc}") from exc
+                if name == BANDPASS and len(argv) == 2 and argv[1]['kind'] == 'struct':
+                    keys = set(argv[1]['fields'])
+                    if keys - set(BAND_KEYS) or set(BAND_KEYS[:3]) - keys:
+                        raise ValueError(BAND_HINT)
+                if name == GAUSS and argv and len(argv[0].get('columns', [])) > 1:
+                    raise ValueError(GAUSS_HINT)
             else:
                 if any(k in step for k in ('arguments', 'nargout', 'target', 'properties', 'callback', 'event')):
                     raise ValueError('Unexpected fields for script step')
@@ -408,6 +446,7 @@ def schemas():
                                       'shape': {'type': 'array', 'items': {'type': 'integer', 'minimum': 0}},
                                       'dtype': {'type': 'string', 'enum': sorted(DTYPES)},
                                       'step': {'type': 'string'}, 'output': {'type': 'integer', 'minimum': 1},
+                                      'series': {'type': 'string', 'enum': ['filtered','envelope'], 'description': 'ref only. Pair the bandpass coordinate with this value column; omit fields.'},
                                       'fields': {'description': 'struct: map field names to typed descriptors; ref: field path'}
                                   }}},
                     'nargout': {'type': 'integer', 'minimum': 0, 'maximum': 64},

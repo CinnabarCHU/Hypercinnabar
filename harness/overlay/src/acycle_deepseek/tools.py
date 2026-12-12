@@ -157,6 +157,8 @@ def _validate_parameters(operation, parameters):
     unknown = set(parameters) - set(schema['properties'])
     if unknown:
         hint = ' acycle_analyze already runs MTM; omit method.' if operation == 'analyze' and 'method' in unknown else ''
+        if operation == 'analyze' and 'tuning_run_id' in unknown:
+            hint += ' Move tuning_run_id to the top level beside input_path, outside parameters.'
         raise ValueError(f'Unknown MATLAB parameters: {sorted(unknown)}.{hint}')
     missing = set(schema.get('required', [])) - set(parameters)
     if missing:
@@ -309,6 +311,14 @@ def _analyze(root, arguments, operation='analyze', *, steering=None, explicit_pa
         response = _execute(request)
         record.update({'status':'completed', 'result':response})
         record['summary'] = response.get('summary', {})
+        if operation == 'tune':
+            # A zero anchor at the first extremum need not be the start of the section.
+            bounds = record['summary'].get('time_range_kyr')
+            if (isinstance(bounds, list) and len(bounds) == 2 and
+                    all(isinstance(x, (float, int)) and math.isfinite(x) for x in bounds)):
+                record['summary'] = dict(record['summary'], duration_kyr=bounds[1]-bounds[0],
+                    duration_basis='time_range_kyr end minus start, valid_depth_range only. '
+                                   'A trimmed model excludes untuned endpoints; no missing time added.')
         record['effective_parameters'] = response.get('parameters', parameters)
         record['artifacts'] = response.get('artifacts', {})
         record['provenance'] = response.get('provenance', {})
@@ -455,6 +465,8 @@ def dispatch(name, args, workspace='.'):
         nested = spec['properties'].get('parameters', {}).get('properties', {})
         misplaced = sorted(extras.intersection(nested))
         hint = f' Move {misplaced} inside parameters.' if misplaced else ''
+        if name == 'acycle_menu_helper' and 'operation' in extras:
+            hint += ' Put operation inside input, e.g. input={"operation":"PowerSpectrum"}.'
         raise ValueError(f'Invalid arguments: unknown={sorted(extras)}, missing={sorted(missing)}.{hint}')
     root = _root(workspace)
     from . import gui

@@ -45,3 +45,22 @@ def test_spectral_arguments_explain_how_to_recover(tmp_path):
         tools._validate_parameters('analyze', {'coordinate_range':None})
     with pytest.raises(ValueError, match='only method'):
         tools._validate_parameters('swa', {'method':'lomb', 'pad_factor':5})
+
+def test_bandpass_guide_uses_real_option_names_and_column_pair():
+    entry = native.discover({'entrypoint':'acycleBandpassFilter.m'})
+    guide = entry['call_guide']
+    assert 'lower_frequency' in entry['entry']['help']
+    assert 'LOWER_FREQUENCY' not in entry['entry']['help']
+    plan = {'inputs':{'series':'proxy.csv'}, 'steps':[guide['step'], {
+        'entrypoint':'code/seriesanalysis/getpks.m', 'id':'peaks',
+        'arguments':[guide['next_argument']], 'nargout':1}]}
+    native.validate_plan(plan)
+    guide['next_argument']['series'] = 'invalid'
+    with pytest.raises(ValueError,match='ref.series'):
+        native.validate_plan(plan)
+    guide['next_argument']['series'] = 'envelope'
+    fields = guide['step']['arguments'][1]['fields']
+    fields['LOWER_FREQUENCY'] = fields.pop('lower_frequency')
+    with pytest.raises(ValueError,match='lower_frequency'):
+        native.validate_plan(plan)
+
