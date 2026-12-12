@@ -25,7 +25,16 @@ def install():
     (pkg/'cordis.patch.yml').write_text(json.dumps([{'insert':[{'id':'wtclive2-ui','name':name},preset]}],ensure_ascii=False))
     for n in ['index.mjs','panel-host.mjs','transport.mjs','client.js','attachments.mjs']:
         shutil.copyfile(here/n,pkg/n)
-    p=profile/'package.json'
+    # Use the official in-app directory picker on all operating systems.
+    # A native macOS folder sheet cannot be operated by a web controller.
+    (profile/'cordis.patch.yml').write_text(json.dumps([
+        {'id':'directory-picker','disabled':True},
+        {'id':'workspace-controller','config':{'documentsDirectory':str(root)}},
+        {'insert':[
+          {'id':'wtc-picker','name':'@deepseek-ai/dsh-host-directory-picker-browse'},
+          {'id':'wtc-directory-view','name':'@deepseek-ai/dsh-client-ui-directory-picker-browse'}]}
+    ]))
+    p=profile/'package.json' 
     config=json.loads(p.read_text())
     config['dependencies'][name]=src['version']
     bundles=config['dsh']['profile']['bundles']
