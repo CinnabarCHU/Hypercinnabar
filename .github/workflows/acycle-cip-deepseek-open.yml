@@ -1,17 +1,16 @@
-name: DeepSeek — open-book Acycle trials
+name: Independent CIP | three cases and matched reporting checks
 on:
   push:
-    branches: [test/cip-deepseek-open-20261211]
+    branches: [test/cip-autonomy-20261212]
     paths: ['harness/validation/cip-open/**', '.github/workflows/acycle-cip-deepseek-open.yml']
-  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: cip-open-deepseek-${{ github.ref }}
+  group: cip-autonomy-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   gate:
-    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/cip-deepseek-open-20261211'
+    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/cip-autonomy-20261212'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     outputs:
@@ -39,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 5
-      matrix: {case: ['A', 'B', 'C', 'D', 'E']}
+      matrix: {case: ['A', 'B', 'C']}
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
@@ -98,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.run.outcome == 'success' || steps.run.outcome == 'failure') }}
         with:
-          name: cip-open-session-${{ matrix.case }}-${{ github.run_id }}
+          name: cip-autonomy-${{ matrix.case }}-${{ github.run_id }}
           path: ${{ runner.temp }}/cip-public/
           retention-days: 1
           if-no-files-found: warn

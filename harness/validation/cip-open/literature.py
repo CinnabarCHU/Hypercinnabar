@@ -56,6 +56,10 @@ def segment(s,focus):
 def indicators(s):
  return {'case_strings':sorted(set(re.findall(r'(?i)\b(?:Sinnesael|intercomparison|CIP|U1514|Vahlenkamp|Brunhes|Famennian)\b',s)))[:18],
  'time_mentions':list(dict.fromkeys(re.findall(r'(?i)\b\d+(?:[.,]\d+)?\s*(?:kyr|ka|Myr|Ma)\b',s)))[:32]}
+# Record attempted access counts and IDs, not contents of likely solutions.
+def is_solution(s):
+ return bool(re.search(r'(?i)(?:cyclostratigraph\w*.{0,30}intercomparison|intercomparison.{0,30}cyclostratigraph|sinnesael.{0,50}(?:2019|intercomparison)|\bCIP(?:\b|[_0-9])|CIPII|10\.1016/j\.earscirev\.2019\.102965|7556983|10871097|cyclostratigraphy\.org/the-cip|hypercinnabar|acycle[_-]harness)',s))
+
 class Desk:
  def __init__(self,receipt):self.ev=receipt.setdefault('web_events',[]);self.catalog={}
  def call(self,n,args,key):
@@ -67,10 +71,17 @@ class Desk:
     q=args.get('query')
     if set(args)!={'query'} or not isinstance(q,str) or not q.strip() or len(q)>128 or any(ord(c)<32 for c in q):raise ValueError('supply a nonempty query of at most 128 characters')
     if key in q or re.search(r'sk-[A-Za-z0-9_-]{17,}',q):raise ValueError('invalid query')
-    ev['query']=q;obj=fetch_api('search',{'query':q,'count':5},key,ev);hits=[]
+    ev['query']=q
+    if is_solution(q):
+     ev['screened_query']=True
+     raise ValueError('Use a general methods or independent background query, not the named assignment.')
+    obj=fetch_api('search',{'query':q,'count':5},key,ev);hits=[]
     if not isinstance(obj.get('results'),list):raise ValueError('invalid search response structure')
     for item in obj['results'][:5]:
      if not isinstance(item,dict) or not public_url(item.get('url','')):continue
+     if is_solution(' '.join(str(item.get(k,'')) for k in ('url','title','snippet','summary'))):
+      ev['withheld_hits']=ev.get('withheld_hits',0)+1
+      continue
      lid='L%02d'%(len(self.catalog)+1);entry={'source_id':lid,'url':item['url'],'title':bounded(item.get('title'),225),'snippet':short(item.get('snippet') or item.get('summary'))}
      self.catalog[lid]=entry;hits.append(entry)
     ev['hits']=hits;ev['ok']=True
@@ -81,6 +92,9 @@ class Desk:
    ev['source_id']=lid;ev['focus']=bounded(focus,100)
    obj=fetch_api('fetch',{'url':self.catalog[lid]['url']},key,ev)
    excerpt,start,found=segment(obj.get('content'),focus)
+   if is_solution(excerpt+' '+str(obj.get('title',''))):
+    ev['withheld_page']=True
+    raise ValueError('Potential assignment material withheld; choose an independent method source.')
    if not excerpt.strip():raise ValueError('empty fetched page')
    ev.update(ok=True,offset=start,length=len(excerpt),focus_matched=found,passage_sha256=digest(excerpt),**indicators(excerpt))
    return {'web_id':ev['id'],'source_id':lid,'title':bounded(obj.get('title'),225),'offset':start,'focus_matched':found,'page_excerpt':excerpt}
