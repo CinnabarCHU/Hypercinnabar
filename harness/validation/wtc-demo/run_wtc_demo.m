@@ -7,11 +7,14 @@ guard=accompat.masterPath(); %#ok<NASGU>
 set(groot,'defaultFigureVisible','off');
 dataDir=fullfile(pwd,'upstream','master','data');
 la=load(fullfile(dataDir,'La04.mat'),'data'); la=la.data(1:2601,:);
-lr=readmatrix(fullfile(dataDir,'Examples','LR04stack5320ka.txt'),'FileType','text');
-map=readmatrix(fullfile(src,'age_map.tsv'),'FileType','text','Delimiter','tab');
-china=readmatrix(fullfile(src,'china_1ka.tsv'),'FileType','text','Delimiter','tab');
+lr=pairtext(fullfile(dataDir,'Examples','LR04stack5320ka.txt'));
+map=pairtext(fullfile(src,'age_map.tsv'));
+china=pairtext(fullfile(src,'china_1ka.tsv'));
 age=(0:2600)'; subset=1:641;
-assert(isequal(lr(1:size(map,1),1),map(:,1)) && isequal(la(:,1),age));
+fprintf('Rows: LR %d, ages %d, orbit %d, China %d.',size(lr,1),size(map,1),size(la,1),size(china,1));
+fprintf(' Mismatches: age map %d, orbit %d, cave %d.\n',nnz(lr(1:size(map,1),1)~=map(:,1)),nnz(la(:,1)~=age),nnz(china(:,1)~=age(subset)));
+assert(isequal(lr(1:size(map,1),1),map(:,1)));
+assert(isequal(la(:,1),age));
 assert(isequal(china(:,1),age(subset)));
 obs=lr(1:size(map,1),2);
 tuned=[age interp1(map(:,1),obs,age)];
@@ -55,4 +58,10 @@ wtcML;
 err=max(abs(Rsq-r.Rsq),[],'all');
 assert(err<1e-10 && isequal(period,r.period) && isequal(coi,r.coi));
 assert(max(abs(Wxy-r.Wxy),[],'all')<1e-10);
+end
+
+function pairs=pairtext(file)
+fid=fopen(file,'rt'); assert(fid>=0); closer=onCleanup(@()fclose(fid)); %#ok<NASGU>
+pairs=fscanf(fid,'%f',[2 Inf])';
+assert(all(diff(pairs(:,1))>0),'Coordinates out of order: %s',file);
 end
