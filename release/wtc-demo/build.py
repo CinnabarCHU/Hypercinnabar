@@ -65,11 +65,27 @@ store('demoRead',read)
 draw=script('package/wavelet/wavecoh_update_plots')
 draw=changed(changed(draw,'wavecoh_update_wtc','demoMap'),'wavecoh_update_xwt','demoCross')
 draw=draw.replace('[0.54,0.54,0.42,0.40]','[0.406,0.21,0.576,0.70]')
+for j in [1,2]:
+    draw=changed(draw,f"ylabel('Value of series #{j}')",f"demoSeriesLabel(handles.edit{j}.String,{j})")
 store('demoPlots',draw)
 for kind,file in [('wtc','demoMap'),('xwt','demoCross')]:
     s=script('package/wavelet/wavecoh_update_'+kind)
     s=changed(s,'pcolor(','imagesc(').replace('shading interp','')
     if kind=='xwt': s=s.replace('[0.54,0.08,0.42,0.40]','[0.04,0.06,0.45,0.34]')
+    if kind=='wtc':
+        s += """
+if plot_swap == 0
+    demoAxis=gca;
+    xlabel(demoAxis,'Age (ka)');
+    title(demoAxis,'Wavelet coherence (R^2)');
+    oldPos=demoAxis.Position;
+    cb=colorbar(demoAxis,'eastoutside');
+    cb.Units='normalized';
+    cb.Position=[.917 oldPos(2) .013 oldPos(4)];
+    cb.Ticks=0:.2:1;
+    demoAxis.Position=oldPos;
+end
+"""
     store(file,s)
 # Reuse the shipped, session-authorized attachment code with local SVG delivery.
 with tarfile.open(fileobj=io.BytesIO(get('packages/dsh-acycle-0.7.2.tgz')),mode='r:gz') as pkg:

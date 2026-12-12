@@ -34,6 +34,10 @@ def prepare(args,root=ROOT):
                   'MATLAB 可执行文件，例如 /Applications/MATLAB_R2024a.app/bin/matlab',args.interactive)
     if not matlab.is_file() or not os.access(matlab,os.X_OK):raise ValueError('找不到可执行的 MATLAB：'+str(matlab))
     unpack(root)
+    upstream=root/'runtime/acycle/upstream'
+    (upstream/'acycle/doc').mkdir(exist_ok=True)
+    for source in ['master','acycle']:
+        (upstream/source/'code/package/wavelet/.cache').mkdir(exist_ok=True)
     workspace=Path(args.workspace or old.get('workspace') or root/'workspace').expanduser().resolve()
     workspace.mkdir(parents=True,exist_ok=True)
     for f in (root/'inputs').glob('*.txt'):

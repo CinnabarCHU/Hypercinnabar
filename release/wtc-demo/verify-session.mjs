@@ -17,7 +17,8 @@ const batch=version!=='0.2.1-rc.3'
 const root=await mkdtemp(join(tmpdir(),'wtc official session '))
 const workspace=join(root,'study');await mkdir(workspace)
 const ctx=new Context()
-class WD extends Service{constructor(c){super(c,'workingDirectory')}async ensure(){return workspace}}
+const cwd=join(root,'Default Workspace');await mkdir(cwd)
+class WD extends Service{constructor(c){super(c,'workingDirectory')}async ensure(){return cwd}}
 try{
  for(const [name,options] of [
  ['dsh-system-prompt'],['dsh-tools',batch?{}:{mode:'native'}],...(batch?[['dsh-tool-executor-native']]:[]),
@@ -28,11 +29,11 @@ try{
  if(batch)await ctx.plugin((await load('dsh-agent')).default)
  else ctx.sessionProjections.register((await load('dsh-agent-loop')).turnBoundaryProjectionDefinition)
  await ctx.plugin((await load('dsh-attachment-local')).default,{dshHome:join(root,'dsh')})
- await ctx.plugin((await load('dsh-fs-local')).default,{cwd:workspace})
+ await ctx.plugin((await load('dsh-fs-local')).default,{cwd})
  await ctx.plugin(WD)
  await ctx.plugin(await load('dsh-tool-present'),{maxFiles:8})
  await ctx.plugin(plugin,{...JSON.parse(await readFile(join(folder,'state/native-plugin.json'))).config,workspace})
- const session=ctx.sessions.create('WTC-interactive-check',{meta:{cwd:workspace}})
+ const session=ctx.sessions.create('WTC-interactive-check',{meta:{cwd}})
  const agent={id:session.id,session};agent.ctx=createScope(ctx,agent).ctx
  session.append('turn/start',{turn:1})
  assert.ok(ctx.tools.schemas().some(t=>t.name==='acycle_wtc_demo'))
