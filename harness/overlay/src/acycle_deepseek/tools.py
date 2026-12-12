@@ -157,6 +157,8 @@ def _validate_parameters(operation, parameters):
     unknown = set(parameters) - set(schema['properties'])
     if unknown:
         hint = ' acycle_analyze already runs MTM; omit method.' if operation == 'analyze' and 'method' in unknown else ''
+        if operation == 'analyze' and 'tuning_run_id' in unknown:
+            hint += ' Move tuning_run_id to the top level beside input_path, outside parameters.'
         raise ValueError(f'Unknown MATLAB parameters: {sorted(unknown)}.{hint}')
     missing = set(schema.get('required', [])) - set(parameters)
     if missing:
@@ -233,7 +235,8 @@ def _analyze(root, arguments, operation='analyze', *, steering=None, explicit_pa
         tuning_reference = {'run_id': tuning['run_id'], 'age_model_sha256': expected_hash,
                             'endpoint_policy': tuning['effective_parameters'].get('endpoint_policy', 'trim'),
                             'note': 'Saved MATLAB control points applied to the supplied original proxy; tuned periodicity is not independent evidence of orbital forcing.'}
-    _validate_parameters(operation, parameters)
+    if operation not in ('compare_age_models', 'report_age_model'):
+        _validate_parameters(operation, parameters)
     parent = arguments.get('parent_run_id')
     if parent:
         previous = _get(root, parent)
@@ -309,6 +312,14 @@ def _analyze(root, arguments, operation='analyze', *, steering=None, explicit_pa
         response = _execute(request)
         record.update({'status':'completed', 'result':response})
         record['summary'] = response.get('summary', {})
+        if operation == 'tune':
+            # A zero anchor at the first extremum need not be the start of the section.
+            bounds = record['summary'].get('time_range_kyr')
+            if (isinstance(bounds, list) and len(bounds) == 2 and
+                    all(isinstance(x, (float, int)) and math.isfinite(x) for x in bounds)):
+                record['summary'] = dict(record['summary'], duration_kyr=bounds[1]-bounds[0],
+                    duration_basis='time_range_kyr end minus start, valid_depth_range only. '
+                                   'A trimmed model excludes untuned endpoints; no missing time added.')
         record['effective_parameters'] = response.get('parameters', parameters)
         record['artifacts'] = response.get('artifacts', {})
         record['provenance'] = response.get('provenance', {})
@@ -455,6 +466,8 @@ def dispatch(name, args, workspace='.'):
         nested = spec['properties'].get('parameters', {}).get('properties', {})
         misplaced = sorted(extras.intersection(nested))
         hint = f' Move {misplaced} inside parameters.' if misplaced else ''
+        if name == 'acycle_menu_helper' and 'operation' in extras:
+            hint += ' Put operation inside input, e.g. input={"operation":"PowerSpectrum"}.'
         raise ValueError(f'Invalid arguments: unknown={sorted(extras)}, missing={sorted(missing)}.{hint}')
     root = _root(workspace)
     from . import gui
@@ -483,7 +496,7 @@ def dispatch(name, args, workspace='.'):
                 'native_interfaces': {'catalog': 'acycle_catalog', 'executor': 'acycle_native',
                     'source_files': 337, 'runtime_validated': False, 'backend': 'local'},
                 'python_numerical_fallback':False,
-                'operations':['mini_robot','mtm_rednoise','evolution','filter_envelope','age_model','swa','coco','ecoco','interpolate_pro','tune'],
+                'operations':['mini_robot','mtm_rednoise','evolution','filter_envelope','age_model','swa','coco','ecoco','interpolate_pro','tune','compare_age_models','report_age_model'],
                 'limits':['pointwise significance is not proof of astronomical forcing',
                           'Native GUI/scripts retain their context requirements; catalog coverage does not imply headless parity']}
     if name == 'acycle_inspect':
@@ -539,7 +552,14 @@ def dispatch(name, args, workspace='.'):
                          'parameters':run['parameters'], 'effective_parameters':run['effective_parameters'],
                          'steering':run['steering'], 'summary':run['summary'], 'artifacts':run['artifacts']})
         return {'baseline_run_id':baseline['run_id'], 'operation':operation, 'parameter':parameter, 'runs':runs}
-    if name == 'acycle_compare':
+    if name in ('acycle_compare', 'acycle_report_age_model'):
+        for k, value in args.items():
+            _validate_value(value, spec['properties'][k], k)
+        if name == 'acycle_report_age_model' or args.get('view') == 'age_model':
+            from . import chronology
+            return chronology.run(root, args, name == 'acycle_report_age_model')
+        if args.keys() - {'view', 'run_ids'}:
+            raise ValueError('For chronology options set view=age_model')
         ids = args['run_ids']
         if not isinstance(ids,list) or not 2 <= len(ids) <= 20:
             raise ValueError('Provide 2–20 run IDs')
@@ -662,9 +682,9 @@ def tool_schemas():
          {'run_id':string,'parameter_patch':patch_schema,'label':string},['run_id','parameter_patch']),
         ('acycle_sensitivity','Branch a completed run, varying one parameter in MATLAB; preserve baseline.',
          {'run_id':string,'parameter':string,'values':{'type':'array','items':{},'minItems':1,'maxItems':12}},['run_id','parameter','values']),
-        ('acycle_compare','Read existing MATLAB results and parameters side by side without recomputing.',
-         {'run_ids':{'type':'array','items':string,'minItems':2,'maxItems':20}},['run_ids']),
         ('acycle_get_run','Retrieve a saved run with outputs, parameters and provenance.',{'run_id':string},['run_id'])]
+    from . import chronology
+    specs.extend(chronology.specs())
     from .native import schemas as native_schemas
     from .menu import schemas as menu_schemas
     from .gui import schemas as gui_schemas

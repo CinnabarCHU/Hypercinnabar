@@ -57,7 +57,32 @@ def verify(root):
         frequencies = orbit['outputs'][0]['value']
         assert len(frequencies) == 9 and all(len(row) == 2 and all(map(math.isfinite, row)) for row in frequencies)
         print('Verified local MATLAB: 337 sources, 75 resources, unit envelope, 9 orbital frequency pairs.')
+        # Uniform sinusoid: period 8 m. Check reference reversal and endpoint extrapolation.
+        def tune(period):
+            return call('acycle_tune', dict(input_path='signal.csv', parameters=dict(
+                depth_unit='m', period_kyr=period, anchor_age_kyr=900, anchor_phase='peak',
+                extrema='peaks', endpoint_policy='trim')))['run_id']
+        ids = [tune(40), tune(80)]
+        pair = call('acycle_compare', dict(view='age_model', run_ids=ids, levels_m=[16,32],
+                    coordinate='depth_down', relative_to='top'))
+        assert pair['status']=='completed' and len(pair['summary']['models'])==2
+        a, b = pair['summary']['models']
+        assert math.isclose(b['duration_kyr'], 2*a['duration_kyr'])
+        assert a['extrapolated_fraction']==0 and b['max_abs_minus_linear_kyr'] < 1e-8
+        report = call('acycle_report_age_model', dict(run_id=ids[0], coordinate='depth_down',
+                      relative_to='base', section_m=[0,63], outside='linear_extrapolate',
+                      levels_m=[0,16,63], claimed_duration_kyr=320, rounding_kyr=1))
+        stats=report['summary']
+        assert stats['duration_kyr']==315 and stats['level_ages_kyr']==[315,235,0]
+        assert not stats['claim_consistent'] and stats['models']['extended_beyond_saved']
+        for record in (pair,report):
+            for key in ('diagnostic_png','diagnostic_svg','age_table_csv','rate_csv','report_json'):
+                assert Path(record['artifacts'][key]).stat().st_size>0
+        assert json.loads(Path(report['artifacts']['report_json']).read_text())['summary']==stats
+        print('Age-model comparison and report verified: 315 kyr, reverse clock, explicit extension, claim check.')
+
         (root/'preflight.json').write_text(json.dumps({
+            'chronology': {'comparison': True, 'report_kyr': stats['duration_kyr']},
             'wheel_sha256': (root/'wheel.sha256').read_text().strip(),
             'matlab_version': p['matlab_version'], 'source_files': p['source_files'],
             'resources': p['bundled_resources_verified'], 'envelope_rows': len(matrix),

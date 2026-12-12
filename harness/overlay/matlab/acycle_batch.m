@@ -14,6 +14,8 @@ try
             result = acycle_coco(request);
         case 'interpolate_pro'
             result = acycle_interpolate_pro(request);
+        case {'compare_age_models','report_age_model'}
+            result = acycle_chronology(request);
         case 'tune'
             result = acycle_tune(request);
         case 'analyze'

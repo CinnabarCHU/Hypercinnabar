@@ -35,11 +35,21 @@ def patched_wheel(data):
             body = old.read(item)
             if name in ('acycle_deepseek/native.py', 'acycle_deepseek/tools.py'):
                 body = (SRC / Path(name).name).read_bytes()
-            elif name == 'acycle_deepseek/matlab/acycle_native.m':
-                body = (SRC.parents[1] / 'matlab/acycle_native.m').read_bytes()
+            elif name in ('acycle_deepseek/matlab/acycle_native.m', 'acycle_deepseek/matlab/acycle_batch.m'):
+                body = (SRC.parents[1] / 'matlab' / Path(name).name).read_bytes()
             digest = base64.urlsafe_b64encode(hashlib.sha256(body).digest()).decode().rstrip('=')
             writer.writerow([name, 'sha256=' + digest, len(body)])
             new.writestr(item, body)
+        for name, source in (
+            ('acycle_deepseek/chronology.py', SRC / 'chronology.py'),
+            ('acycle_deepseek/matlab/acycle_chronology.m', SRC.parents[1] / 'matlab/acycle_chronology.m'),
+        ):
+            body = source.read_bytes()
+            item = zipfile.ZipInfo(name, old.getinfo(record).date_time)
+            item.compress_type = zipfile.ZIP_DEFLATED
+            new.writestr(item, body)
+            digest = base64.urlsafe_b64encode(hashlib.sha256(body).digest()).decode().rstrip('=')
+            writer.writerow([name, 'sha256=' + digest, len(body)])
         writer.writerow([record, '', ''])
         new.writestr(old.getinfo(record), rows.getvalue().encode())
     return out.getvalue()
@@ -86,7 +96,7 @@ def rebuild_payload(folder, upstream):
         sizes = {v['sha256']: v['bytes'] for v in files.values()}
         manifest['expanded_bytes'] = sum(v['bytes'] for v in files.values())
         manifest['unique_bytes'] = sum(sizes.values())
-        manifest['transport_patch'] = 'native-1'
+        manifest['transport_patch'] = 'chronology-1'
         target = folder / 'payload.fixed.zip'
         with zipfile.ZipFile(target, 'w') as dest:
             entry(dest, 'manifest.json', json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode())
@@ -96,7 +106,7 @@ def rebuild_payload(folder, upstream):
                     raise ValueError('Payload checksum mismatch')
                 entry(dest, 'objects/' + digest, data)
     target.replace(payload)
-    meta.update(transport_patch='native-1', file_count=len(files), unique_objects=len(sizes),
+    meta.update(transport_patch='chronology-1', file_count=len(files), unique_objects=len(sizes),
                 expanded_bytes=manifest['expanded_bytes'], payload_sha256=sha(payload.read_bytes()))
     meta_path.write_text(json.dumps(meta, indent=2) + '\n')
     return sha(wheel)

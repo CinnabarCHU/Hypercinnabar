@@ -255,6 +255,16 @@ switch char(spec.kind)
     case 'ref'
         previous=state.(char(spec.step));
         value=previous.outputs{double(getDefault(spec,'output',1))};
+        if isfield(spec,'series')
+            key=char(spec.series);
+            assert(isscalar(value)&&isstruct(value)&&~isfield(spec,'fields')&& ...
+                any(strcmp(key,{'filtered','envelope'}))&&isfield(value,'coordinate')&&isfield(value,key), ...
+                'Harness:Series','Expected an Acycle bandpass result, without a field path.');
+            x=value.coordinate; y=value.(key);
+            assert(isnumeric(x)&&isnumeric(y)&&isvector(x)&&isvector(y)&&numel(x)==numel(y), ...
+                'Harness:Series','Expected matching coordinate and value vectors.');
+            value=[x(:),y(:)];
+        end
     case 'figure'
         previous=state.(char(spec.step));
         value=previous.figures{double(getDefault(spec,'index',1))};

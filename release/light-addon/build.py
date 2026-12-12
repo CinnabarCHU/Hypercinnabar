@@ -50,7 +50,7 @@ def build(source, output):
             files[relative] = {'sha256': sha, 'bytes': len(data)}
             objects[sha] = data
     verify(files, required)
-    manifest = {'format': 1, 'transport_patch': 'native-1', 'distribution': NAME, 'source_sha256': SOURCE_SHA,
+    manifest = {'format': 1, 'transport_patch': 'chronology-1', 'distribution': NAME, 'source_sha256': SOURCE_SHA,
                 'source_commit': 'ea52d064b83b3438d40a7647a25395472ec8861c',
                 'files': files, 'omitted': omitted,
                 'expanded_bytes': sum(f['bytes'] for f in files.values()),
@@ -104,7 +104,7 @@ def build(source, output):
         (folder / (name + '.command')).write_text(body)
         (folder / (name + '.command')).chmod(0o755)
     (folder / 'launcher.sh').unlink()
-    info = {'distribution': NAME, 'transport_patch': 'native-1', 'payload_sha256': digest(payload.read_bytes()),
+    info = {'distribution': NAME, 'transport_patch': 'chronology-1', 'payload_sha256': digest(payload.read_bytes()),
             'source_sha256': SOURCE_SHA, 'file_count': len(files),
             'unique_objects': len(objects), 'expanded_bytes': manifest['expanded_bytes'],
             'supported_harness': ['0.2.1-rc.3', '0.2.2-rc.5'],
