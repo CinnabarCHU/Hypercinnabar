@@ -15,7 +15,11 @@ const python=join(root,'acycle-python'), plugin=join(root,'plugin/package/index.
 const prompt=await read(join(here,'prompts.json')), b=await read(join(root,'inputs/brief.json'))
 const key=process.env.DEEPSEEK_API_KEY
 if(!key || !/^[ABCDE]$/.test(id)) throw Error('missing configuration')
+// Trigger pressure at 1/8 of the native window. Scale the default tail (0.16)
+// by the threshold change (0.125 / 0.8) to keep the same tail/trigger fraction.
+const compactPolicy={auto:true,thresholdRatio:0.125,retainRatio:0.025}
 const patch=[
+ {id:'compaction-basic',config:compactPolicy},
  {id:'llm-deepseek',config:{reasoningEffort:'max',maxTokens:131072,models:[
   {id:'deepseek-flash',name:'DeepSeek-V4.1-Flash',contextWindow:1048576,inputModalities:['text','image'],systemPromptUpdate:'in-history',toolUpdate:'addition-only'}
  ]}},
@@ -50,7 +54,7 @@ const harness=new DeepSeekHarness({dshHome:join(root,'dsh'),profile:'sdk-minimal
  provider:'deepseek-official',model:'deepseek-flash',reasoningEffort:'max',maxTokens:131072,
  initializeTimeoutMs:120000,requestTimeoutMs:21600000,env})
 const log={case:id,sdk:(await read(require.resolve('@deepseek-ai/dsh-sdk-client/package.json'))).version,
- plugin_sha256:hash(await readFile(plugin)),inputs:b.hashes,user,common_sha256:hash(prompt.common),
+ plugin_sha256:hash(await readFile(plugin)),inputs:b.hashes,compactPolicy,compactEvents:[],user,common_sha256:hash(prompt.common),
  case_sha256:hash(prompt[id]),status:'starting',tools:[],usage:[],events:{},start:new Date().toISOString()}
 try{
  await harness.start()
@@ -60,6 +64,10 @@ try{
   if(n.method!=='session.event')return
   const {type,data}=n.params.event
   log.events[type]=(log.events[type]??0)+1
+  if(['compaction/start','compaction/summary','compaction/end'].includes(type)){
+   log.compactEvents.push({type,afterStep:log.events['assistant/message']||0,afterTool:log.tools.length,failed:!!data?.error})
+   console.log('compaction',type,log.events['assistant/message']||0,!!data?.error)
+  }
   if(type==='turn/end' && data.reason?.kind==='error'){
    log.failure={code:data.reason.error?.code,message:String(data.reason.error?.message||'').slice(0,400)}
   }
