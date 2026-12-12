@@ -1,0 +1,65 @@
+name: Acycle | Light 0.7.2-demo desktop
+on:
+  push:
+    branches: [test/light-072-demo-20261212]
+    paths: ['release/wtc-demo/**','.github/workflows/acycle-wtc-demo-light.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/light-072-demo-20261212'
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build the same demo, spaces in path included
+        run: |
+          python -m pip install --quiet numpy scipy
+          python release/wtc-demo/build.py "$RUNNER_TEMP/demo for Li"
+          echo "DEMO_ROOT=$RUNNER_TEMP/demo for Li/Acycle_Harness_Light_0.7.2-demo" >> "$GITHUB_ENV"
+          npm ci --prefix release/light-addon/validation-022 --ignore-scripts --no-fund --no-audit
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2024b
+          products: Signal_Processing_Toolbox Statistics_and_Machine_Learning_Toolbox Image_Processing_Toolbox Curve_Fitting_Toolbox
+      - name: Prepare removable plugin and real GUI
+        run: |
+          python -I "$DEMO_ROOT/setup.py" prepare --matlab "$(command -v matlab)"
+          python -I "$DEMO_ROOT/setup.py" check
+          node --input-type=module -e "const {prompt,description,schema}=await import(process.env.DEMO_ROOT+'/index.mjs');console.log(JSON.stringify({prompt,description,schema}))" > wtc-schema.json
+          if ! command -v Xvfb >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends xvfb x11-utils
+          fi
+          Xvfb :93 -screen 0 1920x1080x24 -ac -nolisten tcp > "$RUNNER_TEMP/xvfb.log" 2>&1 &
+          echo 'DISPLAY=:93' >> "$GITHUB_ENV"
+      - name: One-sentence selection; isolated from MATLAB and plugins
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 || secrets.DEEPSEEK_API_KEY }}
+        run: python -I release/wtc-demo/choose.py
+      - name: Start official native tool executor
+        run: |
+          node release/wtc-demo/client.mjs > "$RUNNER_TEMP/wtc-client.log" 2>&1 &
+      - uses: matlab-actions/run-command@v2
+        with:
+          startup-options: -display :93
+          command: addpath(fullfile(pwd,'release','wtc-demo')); desktopTest
+      - name: Client log
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/wtc-client.log"; then tail -c 2000 "$RUNNER_TEMP/wtc-client.log"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wtc-live
+          path: wtc-evidence/
+          retention-days: 1
+          if-no-files-found: warn

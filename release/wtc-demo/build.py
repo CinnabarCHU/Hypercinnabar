@@ -1,0 +1,104 @@
+"""Reproducible demo overlay on the verified Light release. Only the build needs SciPy."""
+import sys, io, json, zipfile, hashlib, tarfile, urllib.request, shutil
+from pathlib import Path
+import numpy as np
+from scipy.io import loadmat
+here=Path(__file__).resolve().parent
+repo=here.parents[1]
+target=Path(sys.argv[1]).resolve()/'Acycle_Harness_Light_0.7.2-demo'
+target.mkdir(parents=True,exist_ok=True)
+base=Path(sys.argv[2]) if len(sys.argv)>2 else target.parent/'light.zip'
+if not base.exists():
+    url='https://github.com/CinnabarCHU/Hypercinnabar/releases/download/acycle-3.1.1-harness-v0.7.2-rc.2/Acycle_Harness_Light_0.7.2-3.zip'
+    base.write_bytes(urllib.request.urlopen(url,timeout=90).read())
+def sha(b):return hashlib.sha256(b).hexdigest()
+assert sha(base.read_bytes())=='c407bda69e35d88cf1392f9da4472f27bd9a3fa0aca2da6dcc7ae1bcb76355f2'
+outer=zipfile.ZipFile(base)
+def original(n):return outer.read('Acycle_Harness_Light_0.7.2-3/'+n)
+src=zipfile.ZipFile(io.BytesIO(original('payload.zip')))
+spec=json.loads(src.read('manifest.json'))['files']
+def get(n):
+    h=spec[n]['sha256']; b=src.read('objects/'+h);assert sha(b)==h;return b
+for name in ['Install.command','Remove.command','Check.command','Open-Acycle.command','LICENSE']:
+    f=target/name;f.write_bytes(original(name))
+    if name.endswith('command'):f.chmod(0o755)
+def save(n,s):
+    f=target/n;f.parent.mkdir(exist_ok=True,parents=True);f.write_text(s,encoding='utf-8')
+shutil.copytree(here/'files',target,dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+# Keep only one copy of the original desktop with its pinned sources.
+files={k:v for k,v in spec.items() if k.startswith('acycle/')}
+with zipfile.ZipFile(target/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+    for h in sorted({e['sha256'] for e in files.values()}):
+        b=src.read('objects/'+h);assert sha(b)==h
+        z.writestr('objects/'+h,b)
+    z.writestr('manifest.json',json.dumps(dict(files=files)))
+save('DISTRIBUTION.json',json.dumps(dict(version='0.7.2-demo',base='0.7.2-3',payload_sha256=sha((target/'payload.zip').read_bytes()),file_count=len(files)),indent=2))
+# Precompute only the two common sampling grids. All analysis occurs on the desktop.
+la=loadmat(io.BytesIO(get('acycle/upstream/master/data/La04.mat')))['data']
+lr=np.loadtxt(io.BytesIO(get('acycle/upstream/master/data/Examples/LR04stack5320ka.txt')))
+cave=np.loadtxt(repo/'harness/validation/wtc-demo/china_1ka.tsv')
+assert np.array_equal(la[:2601,0],np.arange(2601)) and np.array_equal(la[:641,0],cave[:,0])
+pairs={'LR04_d18O':np.c_[la[:2601,0],np.interp(la[:2601,0],lr[:,0],lr[:,1])],
+       'La04_obliquity':la[:2601,[0,2]],'China_d18O':cave,'La04_precession':la[:641,[0,3]]}
+(target/'inputs').mkdir(exist_ok=True)
+for name,data in pairs.items():
+    np.savetxt(target/'inputs'/(name+'.txt'),data,delimiter='\t',fmt=['%d','%.17g'])
+save('inputs/SHA256.json',json.dumps({f.name:sha(f.read_bytes()) for f in sorted((target/'inputs').glob('*.txt'))},indent=2))
+# Separate named copy of the distributed GUI. Leave both upstream trees untouched.
+code='acycle/upstream/master/code/'
+def script(n):
+    return get(code+n+'.m').decode('utf-8',errors='replace').replace('\r\n','\n')
+def changed(s,key,new):
+    assert key in s,key
+    return s.replace(key,new)
+def store(n,s):
+    save('desktop/'+n+'.m','% Demo adaptation of Acycle 3.1.1 (dcba427), see SOURCES.md\n'+s)
+gui=script('guicode/waveletGUI')
+gui=changed(gui,'function varargout = waveletGUI(varargin)','function varargout = demoWaveletGUI(varargin)')
+gui=changed(gui,'handles = initState(handles, ctx);','handles = initState(handles, ctx);\ndemoConfigure(handles,ctx.demoOptions);')
+gui=changed(gui,'wavecoh_readGUI;','demoRead;')
+gui=changed(gui,'wavecoh_update_plots;','demoPlots;')
+store('demoWaveletGUI',gui)
+read=script('package/wavelet/wavecoh_readGUI')
+read=changed(read,"s2(s2 == ' ') = [];","s2 = strtrim(s2);")
+store('demoRead',read)
+draw=script('package/wavelet/wavecoh_update_plots')
+draw=changed(changed(draw,'wavecoh_update_wtc','demoMap'),'wavecoh_update_xwt','demoCross')
+draw=draw.replace('[0.54,0.54,0.42,0.40]','[0.406,0.21,0.576,0.70]')
+store('demoPlots',draw)
+for kind,file in [('wtc','demoMap'),('xwt','demoCross')]:
+    s=script('package/wavelet/wavecoh_update_'+kind)
+    s=changed(s,'pcolor(','imagesc(').replace('shading interp','')
+    if kind=='xwt': s=s.replace('[0.54,0.08,0.42,0.40]','[0.04,0.06,0.45,0.34]')
+    store(file,s)
+# Reuse the shipped, session-authorized attachment code with local SVG delivery.
+with tarfile.open(fileobj=io.BytesIO(get('packages/dsh-acycle-0.7.2.tgz')),mode='r:gz') as pkg:
+    js=pkg.extractfile('package/attachments.mjs').read().decode()
+    js=changed(js,"const OUTPUT_EXTENSIONS = new Set([","const OUTPUT_EXTENSIONS = new Set(['.svg', ")
+    js=changed(js,"['.csv', '.mat', '.zip']","['.svg', '.csv', '.mat', '.zip']")
+    js=changed(js,'...pngPaths.slice(0, 3), ...usefulFiles','...pngPaths.slice(0, 1), ...usefulFiles, ...pngPaths.slice(1)')
+    save('attachments.mjs',js)
+# Keep the verified profile checks, ownership checks and official install/remove CLI.
+s=original('setup.py').decode()
+s=s[:s.index('def python_environment')]+s[s.index('def choose'):]
+s=s[:s.index('def package_bundle')]+(here/'installer.py.inc').read_text()+'\n\n'+s[s.index('def host('):]
+s=changed(s,'dsh-acycle','dsh-acycle-wtc-demo').replace('0.7.2-light.3','0.7.2-demo')
+s=s.replace('preset-acycle','preset-wtcdemo').replace('acycle-native','wtcdemo-native')
+s=s[:s.index("    print('接入完成")]+"""    print('演示版安装完成。重新打开 Harness，选择 Acycle WTC Demo，新建会话。')
+
+
+"""+s[s.index('def remove('):]
+s=s[:s.index('def check(')]+"""def check(root=ROOT):
+    settings=configured(root)
+    unpack(root)
+    package_bundle(settings,root)
+    run([settings['python'],'-I',root/'demo.py','check'])
+
+
+def open_acycle(root=ROOT):
+    run([configured(root)['python'],'-I',root/'demo.py','warm'])
+
+
+"""+s[s.index('def main('):]
+save('setup.py',s)
+print(target)
