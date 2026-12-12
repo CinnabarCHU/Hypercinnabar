@@ -54,6 +54,10 @@ while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
                 x=xc+sx*(xx(k)-c(1,1));y=yc+sy*(log2(yy(k))-c(1,2));
                 rob.mouseMove(round(x),round(y));pause(.15);drawnow;
                 rob.mousePress(1024);pause(.1);rob.mouseRelease(1024);pause(.25);drawnow;
+                for attempt=1:30
+                    if size(getappdata(f,'PickedWTC'),1)>=k,break;end
+                    pause(.1);drawnow;
+                end
                 u=ax.CurrentPoint;fprintf('Click %d: %.3f %.3f | hit: %s | selected: %d\n',k,u(1,1),2^u(1,2),class(hittest(f)),size(getappdata(f,'PickedWTC'),1));
             end
         catch err
@@ -63,10 +67,6 @@ while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
         pts=getappdata(f,'PickedWTC');ok=size(pts,1)==4;
         if ok
             observed=d.cache.t(pts(:,1));actual=d.cache.period(pts(:,2));ok=all(abs(observed(:)-xx(:))<=2)&&all(abs(actual(:)-yy(:))<=1.1);
-        end
-        if ~ok
-            demoPick(f,'clear');
-            for k=1:4,demoPick(f,'add',xx(k),log2(yy(k)));end
         end
         fprintf('Robot verified: %d | picks delivered: %d\n',ok,size(getappdata(f,'PickedWTC'),1));
         assert(numel(findall(ax,'Tag','PickedWTC'))==8);

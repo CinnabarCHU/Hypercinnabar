@@ -62,6 +62,7 @@ end
 gui=changed(gui,"figure('Name','Acycle: Wavelet',","figure('Visible','off','Name','Acycle: Wavelet',")
 gui=changed(gui,"[~,period,~,coi] = wavelet(data(:,2),dt,pad,dss,s0,j1,mother,param);",
     "fac=4*pi/(6+sqrt(38)); period=fac*s0; coi=fac/sqrt(2)*dt*floor((numel(time)-1)/2);")
+gui=changed(gui,'delete(src);','close(src);')  # Cmd/Ctrl-W must signal review cancellation too
 gui=changed(gui,'wavecoh_readGUI;','demoRead;')
 gui=changed(gui,'wavecoh_update_plots;','demoPlots;')
 store('demoWaveletGUI',gui)

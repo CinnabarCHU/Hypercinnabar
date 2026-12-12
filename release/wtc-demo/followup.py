@@ -46,6 +46,10 @@ def run():
         report[expected]=True
         messages.append(dict(role='assistant',content=m.get('content') or '',tool_calls=calls))
         messages.append(dict(role='tool',tool_call_id=calls[0]['id'],content=json.dumps(output,ensure_ascii=False)))
+    initial = list(messages)
+    step('我已经在 Acycle 里点了 Run by myself，帮我把刚才的结果拿回来，不要重算。','collect',
+         dict(stage='result',executed_by='user',form_closed=True,visible=True))
+    messages[:] = initial
     step('我改好了，按窗体当前参数执行，算完关闭参数窗，保留结果图。','execute',
          dict(stage='result',parameters=data['parameters'],changes=data['changes'],form_closed=True,visible=True))
     messages.append(dict(role='assistant',content='已用修改后的设置计算，参数窗已关闭，结果窗保留供你点选。'))
