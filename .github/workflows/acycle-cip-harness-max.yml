@@ -1,16 +1,16 @@
-name: CIP | DeepSeek Harness and Acycle | Max with repaired Light tools
+name: CIP | DeepSeek Harness and Acycle | Max with common review prompt (Cases 1–3)
 on:
   push:
-    branches: [test/cip-harness-max-20261212]
+    branches: [test/cip-demo-prompt-20261212]
     paths: ['harness/validation/cip-harness/**', '.github/workflows/acycle-cip-harness-max.yml']
 permissions: {contents: read}
 jobs:
   solve:
-    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/cip-harness-max-20261212'
+    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/cip-demo-prompt-20261212'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix: {case: [A, B, C, D, E]}
+      matrix: {case: [A, B, C]}
     env:
       CASE_ID: ${{ matrix.case }}
       MW_BATCH_LICENSING_ONLINE: 'true'
