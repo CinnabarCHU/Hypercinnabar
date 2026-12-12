@@ -81,6 +81,22 @@ def point_context(result):
                 ages[t][k]=z['R2'] if z['within_coi'] else None
         ages[t]['ids'].append(p['id'])
     rows=[ages[t] for t in sorted(ages,reverse=True)]
+    unique={p['age_ka']:p for p in picked}
+    table=['| 选点（老→新） | 年龄 ka | 23 kyr R² | 41 kyr R² | 18–24 kyr 过线 | 36–46 kyr 过线 |',
+           '|:--|--:|--:|--:|--:|--:|']
+    for row in rows:
+        p=unique[row['age_ka']]
+        cells=['/'.join(row['ids']),format(row['age_ka'],'g')]
+        for k in ('at_23','at_41'):
+            cells.append(format(row[k],'.3f') if row[k] is not None else 'COI 外')
+        for b in ('band_18_24','band_36_46'):
+            n=p[b]['cells']
+            if n:
+                f=p[b]['above95_fraction']
+                cells.append(f'{round(f*n)}/{n} ({f:.1%})')
+            else:cells.append('无有效格点')
+        table.append('| '+' | '.join(cells)+' |')
+    result['comparison_markdown']='\n'.join(table)+'\n\n过线数 / 有效格点数：前后各 20 kyr，周期 ≤ COI，逐点 95% 阈值；格点不独立。'
     result['age_axis']='左新右老。Age (ka BP) 向右增大；按地质时间从老到新要从右往左读。'
     order=' → '.join('/'.join(r['ids'])+' ('+format(r['age_ka'],'g')+' ka)' for r in rows)
     result['time_order']='从老到新：'+order
@@ -120,6 +136,19 @@ def perform(cfg,ws,a,prep=None):
             f=Path(v)
             if not f.is_file() or f.stat().st_size<256 or f.is_symlink():raise RuntimeError('Missing WTC.'+k)
         if b'<svg' not in Path(files['svg']).read_bytes()[:4096]:raise ValueError('SVG validation failed')
+        if record.get('points'):
+            import csv
+            table_file=out/'WTC.csv'
+            with table_file.open('x',encoding='utf-8-sig',newline='') as f:
+                writer=csv.writer(f)
+                fields=('id','age_ka','period_kyr','R2','ratio95','within_coi','phase_deg')
+                writer.writerow([*fields,'R2_23','R2_41','n95_18_24','valid_18_24','n95_36_46','valid_36_46'])
+                for p in sorted(record['points'],key=lambda z:-z['age_ka']):
+                    row=[p[k] for k in fields]+[p[k]['R2'] if p[k]['within_coi'] else None for k in ('at_23','at_41')]
+                    for k in ('band_18_24','band_36_46'):
+                        n=p[k]['cells'];row.extend([round(p[k]['above95_fraction']*n) if n else 0,n])
+                    writer.writerow(row)
+            files['csv']=str(table_file)
         value=dict(status='completed',run_id=rid,artifacts=files,action=a['action'],**record)
         if prep:value['preparation']=prep
         # Keep immutable run files for the session, plus visible, per-run working copies.
