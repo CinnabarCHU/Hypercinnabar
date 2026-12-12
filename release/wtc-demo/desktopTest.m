@@ -3,14 +3,19 @@ root=getenv('DEMO_ROOT');addpath(root);
 state=fullfile(root,'state');main=start_acycle;
 evidence=fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))),'wtc-evidence');
 if ~isfolder(evidence),mkdir(evidence);end
-elapsed=tic;edited=false;clicked=false;
+elapsed=tic;edited=false;clicked=false;invalid=false;
 while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
     pause(.15);drawnow;
+    if ~invalid&&isfile(fullfile(state,'invalid.now'))
+        awaiting=getappdata(main,'PendingWTC');ui=awaiting.ui;
+        h=acgui.state(ui);assert(strcmp(h.edit11.String,'300'));
+        h.edit11.String='12.5';invalid=true;flag(state,'invalid');
+    end
     if ~edited&&isfile(fullfile(state,'edit.now'))
         awaiting=getappdata(main,'PendingWTC');ui=awaiting.ui;
         h=acgui.state(ui);
         assert(strcmp(ui.Visible,'on')&&~isfield(h,'Rsq')&&isempty(getappdata(main,'ActiveWTC')));
-        assert(strcmp(h.edit11.String,'300')&&isempty(h.edit11.Callback));
+        assert(strcmp(h.edit11.String,'12.5')&&isempty(h.edit11.Callback));
         assert(contains(h.edit1.String,'Cheng')&&contains(h.edit2.String,'LR04'));
         h.edit11.String='500';h.edit3.String='8';h.edit10.String='0.65';
         drawnow;pause(.2);
@@ -37,7 +42,8 @@ while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
         figure(f);set(f,'Visible','on','WindowButtonMotionFcn',@(src,evt)[]);drawnow;pause(.6);
         try
             rob=java.awt.Robot();fp=f.Position;ap=getpixelposition(ax,true);
-            s=get(groot,'ScreenSize');
+            oldUnits=get(groot,'Units');set(groot,'Units','pixels');
+            s=get(groot,'ScreenSize');set(groot,'Units',oldUnits);
             fprintf('Canvas: %s %s %s %s\n',mat2str(fp),mat2str(ap),mat2str(s),ax.YDir);
             sx=ap(3)/diff(ax.XLim);sy=ap(4)/diff(ax.YLim);
             if strcmp(ax.YDir,'normal'),sy=-sy;end
@@ -53,7 +59,7 @@ while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
         catch err
             disp(err.identifier);disp(err.message)
         end
-        set(f,'WindowButtonMotionFcn',[]);
+        set(f,'WindowButtonMotionFcn',[],'Units','normalized');
         pts=getappdata(f,'PickedWTC');ok=size(pts,1)==4;
         if ok
             observed=d.cache.t(pts(:,1));actual=d.cache.period(pts(:,2));ok=all(abs(observed(:)-xx(:))<=2)&&all(abs(actual(:)-yy(:))<=1.1);
@@ -69,6 +75,7 @@ while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
 end
 assert(isfile(fullfile(state,'client.ok')),'Client failed; inspect the bridge log');
 assert(clicked&&edited&&~isgraphics(ui));
+assert(ok,'Synthetic coordinates alone do not verify the desktop mouse path.');
 d=getappdata(main,'ActiveWTC');
 assert(~d.params.arrows&&d.params.max_period==100&&d.params.min_period==10);
 assert(isgraphics(d.cache.figwave)&&isgraphics(d.cache.figxwt));
