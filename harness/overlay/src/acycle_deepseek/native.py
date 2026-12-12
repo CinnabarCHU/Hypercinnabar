@@ -28,6 +28,44 @@ def catalog():
     return json.loads((_matlab_dir() / 'native_catalog.json').read_text(encoding='utf-8'))
 
 
+# Keep the portable contract in the tool response: Light has no checkout of docs/.
+VALUE_HINT = ('Use {"kind":"literal","value":1} or {"kind":"input","name":"series","format":"matrix"}. '
+              'For a struct, each fields value must itself have kind.')
+ARGUMENT_KINDS = ('literal', 'input', 'array', 'struct', 'cell', 'ref', 'complex',
+                  'function', 'output_path', 'figure', 'ui')
+
+
+def _public_matches(entries, name):
+    if not isinstance(name, str) or not IDENT.fullmatch(name):
+        return []
+    return [e for e in entries if e['visibility'] == 'public' and e['name'] == name]
+
+
+def _entry_error(entries, name):
+    matches = _public_matches(entries, name)
+    if matches:
+        return 'Use the exact public entrypoint path: ' + ', '.join(e['id'] for e in matches)
+    return ('Unknown or non-public entrypoint. Use acycle_catalog with query to find the exact '
+            'public .m path. Private helpers require their owner; arbitrary scripts and eval are unavailable.')
+
+
+def _call_guide(entry):
+    if entry['visibility'] != 'public':
+        return 'Private helper: call its public owner.'
+    if entry['kind'] == 'script':
+        return 'Use action=script with this exact entrypoint, typed workspace and output variable names in outputs.'
+    return {
+        'step': {'id': 'calc', 'action': 'call', 'entrypoint': entry['id'],
+                 'arguments': [], 'nargout': int(bool(entry['outputs']))},
+        'instructions': 'Fill arguments in signature order. Set nargout for the required return count; '
+                        'never use outputs on a call. Use inputs to map a name to a workspace path. '
+                        'CSV/TXT input format is matrix; columns are 1-based. ' + VALUE_HINT,
+        'examples': [{'kind': 'input', 'name': 'series', 'format': 'matrix', 'columns': [1, 2]},
+                     {'kind': 'struct', 'fields': {'option': {'kind': 'literal', 'value': 1}}},
+                     {'kind': 'ref', 'step': 'earlier', 'output': 1}],
+    }
+
+
 def discover(args):
     data = catalog()
     if 'query' in args and not isinstance(args['query'], str):
@@ -35,8 +73,12 @@ def discover(args):
     if 'entrypoint' in args:
         entry = next((e for e in data['entries'] if e['id'] == args['entrypoint']), None)
         if entry is None:
-            raise ValueError('Unknown exact catalog entrypoint; use acycle_catalog to discover its path')
-        return {'revision': data['revision'], 'entry': entry,
+            # Look up a bare name only when it has one exact public match.
+            matches = _public_matches(data['entries'], args['entrypoint'])
+            if len(matches) != 1:
+                raise ValueError(_entry_error(data['entries'], args['entrypoint']))
+            entry = matches[0]
+        return {'revision': data['revision'], 'entry': entry, 'call_guide': _call_guide(entry),
                 'runtime_validated': False, 'native_contract': 'docs/NATIVE_API.md'}
     query = args.get('query', '').casefold()
     if args.get('view', 'entries') == 'menus':
@@ -76,7 +118,7 @@ def validate_value(value, entries, available, inputs, depth=0):
     if depth > 30:
         raise ValueError('Value nesting exceeds 30 levels')
     if not isinstance(value, dict) or 'kind' not in value:
-        raise ValueError('Every native argument must be a typed value descriptor')
+        raise ValueError('Every native argument must be a typed value descriptor. ' + VALUE_HINT)
     kind = value['kind']
     if kind == 'literal':
         _keys(value, ('kind', 'value'))
@@ -116,7 +158,7 @@ def validate_value(value, entries, available, inputs, depth=0):
         if value['name'] not in inputs:
             raise ValueError('Unknown declared input name')
         if value.get('format', 'matrix') not in {'matrix', 'table', 'mat', 'path', 'image'}:
-            raise ValueError('Unknown input format')
+            raise ValueError('Input format must be matrix (including CSV/TXT), table, mat, path or image')
         if value.get('format') == 'mat':
             _identifier(value.get('variable'))
         if 'columns' in value:
@@ -191,14 +233,16 @@ def validate_plan(args):
             raise ValueError('Step IDs must be unique')
         nout = 0
         if action in {'call', 'script'}:
-            entry = entries.get(step.get('entrypoint'))
+            name = step.get('entrypoint')
+            entry = entries.get(name) if isinstance(name, str) else None
             if not entry or entry['visibility'] != 'public':
-                raise ValueError('Use a public exact catalog entrypoint; private helpers are reached through their owner')
+                raise ValueError(_entry_error(data['entries'], name))
             if (entry['kind'] == 'script') != (action == 'script'):
                 raise ValueError('Scripts require action=script; functions/classes require action=call')
             if action == 'call':
                 if any(k in step for k in ('workspace', 'outputs', 'target', 'properties', 'callback', 'event')):
-                    raise ValueError('Unexpected fields for call step')
+                    raise ValueError('Unexpected fields for call step. Use arguments and nargout (output count), '
+                                     'not outputs or workspace. ' + VALUE_HINT)
                 nout = step.get('nargout', 0 if entry['kind'] == 'function' and not entry['outputs'] else 1)
                 if type(nout) is not int or not 0 <= nout <= 64:
                     raise ValueError('nargout must be an integer from 0 through 64')
@@ -211,8 +255,11 @@ def validate_plan(args):
                     raise ValueError('arguments must be an array of typed descriptors')
                 if entry['kind'] == 'function' and 'varargin' not in entry['inputs'] and len(argv) > len(entry['inputs']):
                     raise ValueError('Too many positional arguments for this declaration')
-                for value in argv:
-                    validate_value(value, entries, available, inputs)
+                for position, value in enumerate(argv, 1):
+                    try:
+                        validate_value(value, entries, available, inputs)
+                    except ValueError as exc:
+                        raise ValueError(f"{step['id']} argument {position}: {exc}") from exc
             else:
                 if any(k in step for k in ('arguments', 'nargout', 'target', 'properties', 'callback', 'event')):
                     raise ValueError('Unexpected fields for script step')
@@ -333,19 +380,39 @@ def schemas():
                 'parameters': {'type': 'object', 'additionalProperties': False,
                                'properties': properties, 'required': list(required)}}}
     return [spec('acycle_catalog', 'Discover ALL pinned Acycle MATLAB files, signatures, source help, dependencies and GUI menu bindings. Source coverage is not MATLAB runtime validation. Get entrypoint details before native calls.', {
-        'query': {'type': 'string'}, 'entrypoint': {'type': 'string'},
+        'query': {'type': 'string', 'description': 'Search paths and help by substring.'},
+        'entrypoint': {'type': 'string', 'description': 'Exact .m path or one unique public name. Use query for partial names.'},
         'view': {'type': 'string', 'enum': ['entries', 'menus']},
         'role': {'type': 'string', 'enum': ['calculation', 'helper', 'plotter', 'gui', 'mixed']},
         'interface': {'type': 'string', 'enum': ['call', 'gui', 'script', 'owner_only']},
         'offset': {'type': 'integer', 'minimum': 0}, 'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100}}),
-        spec('acycle_native', 'Execute a typed workflow against exact catalog entrypoints in local MATLAB. Supports public functions/classes, scripts with explicit workspace, original UI callbacks, frozen multi-file input, result chaining, MAT/CSV/figures and source hashes. Each argument is a descriptor: literal(value), array(data,shape,dtype), complex(real,imag), input(name,format), ref(step,output,fields), cell(items), struct(fields), output_path(path), function(entrypoint), figure(step,index), or ui(owner,component/tag/type/text/index). GUI calls require sufficient context; unexpected blocking dialogs fail, never invent defaults. Not a sandbox. See docs/NATIVE_API.md.', {
+        spec('acycle_native', 'Run pinned local MATLAB. First request acycle_catalog(entrypoint=...) for help and call_guide. '
+             'Use the exact public .m path, never eval. Example: {"inputs":{"series":"data.csv"},'
+             '"steps":[{"id":"env","entrypoint":"code/seriesanalysis/acycleAmplitudeModulation.m",'
+             '"arguments":[{"kind":"input","name":"series","format":"matrix","columns":[1,2]}],"nargout":2}]}. '
+             'Use nargout, not outputs, for functions. Script steps require a catalog script. '
+             'Supports chained results, original UI callbacks and file exports. Not a sandbox.', {
             'inputs': {'type': 'object', 'additionalProperties': {'type': 'string'}},
             'steps': {'type': 'array', 'minItems': 1, 'maxItems': 100, 'items': {
                 'type': 'object', 'required': ['id'], 'additionalProperties': False,
                 'properties': {'id': {'type': 'string'}, 'action': {'type': 'string', 'enum': ['call', 'script', 'ui_set', 'ui_get', 'ui_invoke', 'ui_inspect']},
-                    'entrypoint': {'type': 'string'}, 'arguments': {'type': 'array', 'items': {'type': 'object'}},
+                    'entrypoint': {'type': 'string', 'description': 'Exact public entry.id from acycle_catalog, including folders and .m.'},
+                    'arguments': {'type': 'array', 'description': 'Call only. Positional typed descriptors. ' + VALUE_HINT,
+                                  'items': {'type': 'object', 'required': ['kind'], 'properties': {
+                                      'kind': {'type': 'string', 'enum': list(ARGUMENT_KINDS)},
+                                      'value': {'description': 'literal: finite JSON scalar or array'},
+                                      'name': {'type': 'string', 'description': 'input: key in inputs'},
+                                      'format': {'type': 'string', 'enum': ['matrix','table','mat','path','image']},
+                                      'columns': {'type': 'array', 'items': {'type': 'integer', 'minimum': 1}},
+                                      'data': {'type': 'array', 'description': 'array: flat column-major data'},
+                                      'shape': {'type': 'array', 'items': {'type': 'integer', 'minimum': 0}},
+                                      'dtype': {'type': 'string', 'enum': sorted(DTYPES)},
+                                      'step': {'type': 'string'}, 'output': {'type': 'integer', 'minimum': 1},
+                                      'fields': {'description': 'struct: map field names to typed descriptors; ref: field path'}
+                                  }}},
                     'nargout': {'type': 'integer', 'minimum': 0, 'maximum': 64},
-                    'workspace': {'type': 'object'}, 'outputs': {'type': 'array', 'items': {'type': 'string'}},
+                    'workspace': {'type': 'object', 'description': 'Script only: mapping to typed descriptors.'},
+                    'outputs': {'type': 'array', 'description': 'Script only. For calls set nargout instead.', 'items': {'type': 'string'}},
                     'target': {'type': 'object'}, 'properties': {'anyOf': [{'type': 'object'}, {'type': 'array', 'items': {'type': 'string'}}]},
                     'callback': {'type': 'string'}, 'event': {'type': 'object'}}}},
             'dialogs': {'type': 'array', 'items': {'type': 'object', 'required': ['name', 'outputs'],

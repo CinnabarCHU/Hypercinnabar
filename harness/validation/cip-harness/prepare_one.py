@@ -20,6 +20,11 @@ def setup(root,case):
  with zipfile.ZipFile(archive) as z:
   assert all((root/n).resolve().is_relative_to(addon) for n in z.namelist())
   z.extractall(root)
+ # Exercise the same wheel and full pinned manifest as a fresh repaired Light install.
+ sys.path.insert(0,str(HERE.parents[2]/'release/light-addon'))
+ from repair_native import rebuild_payload
+ wheel_hash=rebuild_payload(addon, HERE.parents[2]/'.ci-acycle')
+ (root/'wheel.sha256').write_text(wheel_hash)
  spec=importlib.util.spec_from_file_location('light',addon/'setup.py')
  light=importlib.util.module_from_spec(spec);spec.loader.exec_module(light)
  light.unpack(addon);python=light.python_environment(addon)

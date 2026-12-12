@@ -298,7 +298,8 @@ switch char(spec.kind)
     otherwise
         error('Harness:Value','Unknown value descriptor.');
 end
-if isfield(spec,'fields')
+% A struct descriptor constructs fields. Only references traverse them.
+if any(strcmp(spec.kind,{'ref','figure'})) && isfield(spec,'fields')
     names=asCell(spec.fields);
     for k=1:numel(names), value=value.(char(names{k})); end
 end

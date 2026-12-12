@@ -45,6 +45,7 @@ delete env.DSH_SYSTEM_PROMPT
 const harness=new DeepSeekHarness({dshHome:join(root,'dsh'),profile:'sdk-minimal',patches:[patchFile],cwd:work,processCwd:work,
  provider:'deepseek-official',model:'deepseek-flash',reasoningEffort:'max',env})
 const log={case:id,sdk:(await read(require.resolve('@deepseek-ai/dsh-sdk-client/package.json'))).version,
+ preflight:await read(join(root,'preflight.json')),
  plugin_sha256:hash(await readFile(plugin)),inputs:b.hashes,compactEvents:[],contextWindows:[],user,common_sha256:hash(prompt.common),
  case_sha256:hash(prompt[id]),status:'starting',tools:[],usage:[],events:{},start:new Date().toISOString()}
 try{
@@ -103,4 +104,3 @@ await writeFile(join(publicDir,id+'.json'),data)
 const calls=wires.filter(e=>e.kind==='model'&&!e.summary)
 console.log('Route checks:',calls.length,'requests,',wires.filter(e=>e.kind==='http'&&e.status===200).length,'HTTP 200')
 if(!calls.length||!calls[0].workflow||!calls[0].assignment_in_user||!calls[0].no_assignment_in_system||calls.some(r=>r.effort!=='max'||r.thinking!=='enabled'||!Number.isSafeInteger(r.max_tokens))||log.finish!=='completed')process.exitCode=1
-

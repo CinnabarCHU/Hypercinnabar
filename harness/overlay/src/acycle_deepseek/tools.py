@@ -156,16 +156,20 @@ def _validate_parameters(operation, parameters):
     schema = _parameter_schema(operation)
     unknown = set(parameters) - set(schema['properties'])
     if unknown:
-        raise ValueError(f'Unknown MATLAB parameters: {sorted(unknown)}')
+        hint = ' acycle_analyze already runs MTM; omit method.' if operation == 'analyze' and 'method' in unknown else ''
+        raise ValueError(f'Unknown MATLAB parameters: {sorted(unknown)}.{hint}')
     missing = set(schema.get('required', [])) - set(parameters)
     if missing:
         raise ValueError(f'Missing MATLAB parameters: {sorted(missing)}')
     for key, value in parameters.items():
+        if value is None and key not in schema.get('required', []):
+            raise ValueError(f'{key} must not be null; omit this optional parameter to use its default')
         _validate_value(value, schema['properties'][key], key)
     if operation == 'swa' and parameters.get('method', 'lomb') == 'lomb':
         extras = {'mtm_nw', 'pad_factor', 'detrend'} & parameters.keys()
         if extras:
-            raise ValueError(f'Lomb SWA does not accept MTM-only parameters: {sorted(extras)}')
+            raise ValueError(f'Lomb SWA does not accept MTM-only parameters: {sorted(extras)}. '
+                             'For Lomb use only method, coordinate_unit and fmax.')
     if operation == 'analyze' and 'coordinate_range' in parameters:
         lo, hi = parameters['coordinate_range']
         if hi <= lo:
@@ -323,6 +327,17 @@ def _analyze(root, arguments, operation='analyze', *, steering=None, explicit_pa
                 record['matlab_error'] = json.loads(response_path.read_text()).get('error')
             except (ValueError, OSError):
                 pass
+        failure = record.get('matlab_error') or {}
+        if isinstance(failure, dict):
+            code = failure.get('identifier')
+            if code in {'Harness:SwaDuplicates', 'Harness:InterpolationDuplicates'}:
+                record['error'] += (' If averaging duplicate values is appropriate, use acycle_analyze '
+                                    'artifacts.cleaned_csv (mean at equal coordinates) as input_path. '
+                                    'Do not resubmit the unchanged file.')
+            elif code == 'corrcoefslices_rankNew:PadTooShort':
+                record['error'] += ' Omit nfft for the data-dependent default or increase it to fit the longest slice.'
+            elif code == 'MATLAB:notGreaterEqual' and operation in {'coco', 'ecoco'} and 'max_frequency' in parameters:
+                record['error'] += ' Check max_frequency >= 1/min(target periods in kyr); omit it to infer from targets.'
         _write(run_dir / 'result.json', record)
         if interrupted:
             raise
@@ -437,7 +452,10 @@ def dispatch(name, args, workspace='.'):
     extras = set(args) - set(spec['properties'])
     missing = set(spec.get('required', [])) - set(args)
     if extras or missing:
-        raise ValueError(f'Invalid arguments: unknown={sorted(extras)}, missing={sorted(missing)}')
+        nested = spec['properties'].get('parameters', {}).get('properties', {})
+        misplaced = sorted(extras.intersection(nested))
+        hint = f' Move {misplaced} inside parameters.' if misplaced else ''
+        raise ValueError(f'Invalid arguments: unknown={sorted(extras)}, missing={sorted(missing)}.{hint}')
     root = _root(workspace)
     from . import gui
     if name.startswith(gui.PREFIX):
@@ -534,19 +552,19 @@ def dispatch(name, args, workspace='.'):
 def tool_schemas():
     string = {'type':'string'}
     parent_id = {'type':'string', 'description':'Completed parent of the same analysis operation. Use acycle_rerun for conversational adjustments; a different operation starts independently without parent_run_id.'}
-    parameter_schema = {'type':'object','description':'MATLAB parameters. Defaults follow pinned Acycle mini robot: LOWESS span .35, NW 2. Frequencies follow input coordinate units (or kyr after age conversion).',
+    parameter_schema = {'type':'object','description':'Nest all analysis options here. MTM is built in; omit method and all unused fields, never null. Defaults: LOWESS span .35, NW 2. Frequencies follow input coordinate units (or kyr after age conversion).',
         'properties':{
             'detrend':{'type':'string','enum':['lowess','rlowess','loess','rloess','linear','mean','none']},
             'span':{'type':'number','minimum':0.01,'maximum':1},
             'dt':{'type':'number','exclusiveMinimum':0},
             'mtm_nw':{'type':'number','minimum':1,'maximum':8},
-            'nfft':{'type':'integer','minimum':8},
+            'nfft':{'type':'integer','minimum':16,'maximum':2000000,'description':'At least the processed sample count. Omit for automatic padding.'},
             'smooth_fraction':{'type':'number','exclusiveMinimum':0,'maximum':0.25},
             'fmax':{'type':'number','exclusiveMinimum':0},
             'fit_fmax':{'type':'number','exclusiveMinimum':0},
             'coordinate_unit':{'type':'string'},
             'coordinate_range':{'type':'array','items':{'type':'number'},'minItems':2,'maxItems':2,
-                                'description':'Optional inclusive bounds in original input coordinates, applied in MATLAB before age conversion. Used to retain only the depth interval covered by tuning control points.'},
+                                'description':'Omit for whole series, never null. Inclusive bounds in original input coordinates, applied in MATLAB before age conversion. Used to retain only the depth interval covered by tuning control points.'},
             'rolloff_exponent':{'type':'number','exclusiveMinimum':0,'maximum':20},
             'evolution':{'type':'boolean'},
             'evolution_window':{'type':'number','exclusiveMinimum':0},
@@ -559,9 +577,9 @@ def tool_schemas():
             'age_model':{'type':'array','items':{'type':'array','items':{'type':'number'},'minItems':2,'maxItems':2}}
         },'additionalProperties':False}
     swa_schema = {'type':'object','additionalProperties':False,
-        'description':'Original Acycle Smoothed Window Averages with FDR. Lomb accepts irregular sampling; MTM requires uniform samples. Both require at least66 samples; legacy window-selection failures are reported explicitly. Lomb always applies its original detrending/taper settings; MTM-only settings must be omitted for Lomb.',
+        'description':'Original Acycle Smoothed Window Averages with FDR. Lomb accepts irregular sampling; MTM requires uniform samples. Both require at least 66 unique coordinates; if averaging duplicates is appropriate, use acycle_analyze artifacts.cleaned_csv; legacy window-selection failures are reported explicitly. Lomb always applies its original detrending/taper settings; MTM-only settings must be omitted for Lomb.',
         'properties':{
-            'method':{'type':'string','enum':['lomb','mtm']},
+            'method':{'type':'string','enum':['lomb','mtm'],'description':'Default lomb: only coordinate_unit and fmax. Omit detrend, pad_factor and mtm_nw unless method is mtm.'},
             'coordinate_unit':string,
             'fmax':{'type':'number','exclusiveMinimum':0},
             'mtm_nw':{'type':'number','minimum':1,'maximum':8},
@@ -579,15 +597,15 @@ def tool_schemas():
         'seed':{'type':'integer','minimum':0,'maximum':4294967295},
         'correlation':{'type':'string','enum':['Pearson','Spearman']},
         'red_noise':{'type':'integer','minimum':0,'maximum':3,'description':'Spectral background subtraction:0 none,1 classical AR(1),2 robust AR(1),3 SWA. This does not disable the original Monte Carlo null.'},
-        'nfft':{'type':'integer','minimum':16},
-        'max_frequency':{'type':'number','exclusiveMinimum':0,'description':'cycles/kyr for the astronomical target'},
+        'nfft':{'type':'integer','minimum':16,'maximum':262144,'description':'Omit for automatic padding; must cover the longest analysis slice or window.'},
+        'max_frequency':{'type':'number','exclusiveMinimum':0,'description':'Cycles/kyr, at least 1/min(target periods in kyr). Omit to infer from targets.'},
         'detrend':{'type':'string','enum':['linear','lowess','loess'],'description':'Default linear. Nonlinear full-record detrending is disabled for blocked/interleaved eCOCO to prevent validation leakage.'},
         'span':{'type':'number','exclusiveMinimum':0,'maximum':1,'description':'Fraction for lowess/loess; supply this OR detrend_window.'},
         'detrend_window':{'type':'number','exclusiveMinimum':0,'description':'Physical window in input depth_unit, converted to Acycle span fraction; requires lowess/loess.'},
     }
     coco_required=['depth_unit','sedimentation_rate_min','sedimentation_rate_max','sedimentation_rate_step']
     coco_schema={'type':'object','additionalProperties':False,'required':coco_required,
-        'description':'Original COCO 2.0. adaptive uses the coherent-nine target (requires9 periods); phase_averaged supports2–9. Requires units, rate grid and exactly one target definition (middle_age_ma or orbital_periods_kyr).',
+        'description':'Original COCO 2.0. adaptive needs 9 periods; phase_averaged supports 2–9. Requires units, rate grid and exactly one target definition (middle_age_ma or orbital_periods_kyr).',
         'properties':{**coco_properties,'method':{'type':'string','enum':['adaptive','phase_averaged']},'slices':{'type':'integer','minimum':1,'maximum':20},'dt':{'type':'number','exclusiveMinimum':0,'description':'Optional explicit regular-grid sampling interval in depth_unit, applied in MATLAB after detrending; default is the original median spacing.'}}}
     ecoco_schema={'type':'object','additionalProperties':False,'required':[*coco_required,'window','step'],
         'description':'Original evolutionary COCO 2.0, physical windows without edge padding. Target requires exactly9 periods, or middle_age_ma. Monte Carlo settings and target are preserved.',
@@ -595,7 +613,9 @@ def tool_schemas():
             'method':{'type':'string','enum':['adaptive','blocked','interleaved']},
             'window':{'type':'number','exclusiveMinimum':0,'description':'Window length in the declared input depth_unit'},
             'step':{'type':'number','exclusiveMinimum':0,'description':'Window step in the declared input depth_unit'}}}
-    interpolation_schema = {'type':'object','additionalProperties':False,'properties':{
+    interpolation_schema = {'type':'object','additionalProperties':False,
+        'description':'Requires unique coordinates. If averaging duplicates is appropriate, use acycle_analyze artifacts.cleaned_csv.',
+        'properties':{
         'method':{'type':'string','enum':['linear','nearest','next','previous','pchip','cubic','v5cubic','makima','spline']},
         'dt':{'type':'number','exclusiveMinimum':0,'description':'Requested grid interval in the input coordinate unit; omitted uses the original GUI median spacing.'},
         'coordinate_unit':string,
