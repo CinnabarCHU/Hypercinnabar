@@ -1,0 +1,13 @@
+{
+  "typing_ms": 88,
+  "tip_hold_seconds": 2.7,
+  "pace": 1.0,
+  "between_replies_seconds": 4,
+  "final_hold_seconds": 7,
+  "prompts": [
+    "请把 Cheng et al. (2016) 中国石笋 δ¹⁸O 合成记录和 LR04 导入 Acycle。石笋优先用 NOAA 原始数据，网络不通时可用归档输入。告诉我这次的数据来源和共同分析区间。",
+    "请自动对齐这两条记录，在 Acycle 里打开小波相干的参数窗。先别算，等点下 Run by myself 再开始。算完请把图发给我，顺便说说哪些参数改过了。",
+    "请读出图上的 A–D，发回带标记的 SVG。400 ka 附近能说是从 23 kyr 转到 41 kyr 吗？按地质时间从老到新比较两个尺度，也看看前后各 20 kyr。",
+    "保留 A–D，显示范围改为 10–100 kyr，关掉相位箭头，换成 turbo 配色，把新图发给我。请复用原来的相干矩阵。"
+  ]
+}

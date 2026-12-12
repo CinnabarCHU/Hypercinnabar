@@ -6,20 +6,56 @@ on:
 permissions:
   contents: read
 jobs:
-  screen:
+  studio:
     if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/wtc-mac-screen-20261213'
     runs-on: macos-15
-    timeout-minutes: 7
+    timeout-minutes: 32
+    env:
+      CI_DIR: release/wtc-studio
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Inspect Apple display modes and test video capture with no credentials
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Calibrate screen and hold its mode until capture has finished
         run: |
-          sw_vers
-          command -v ffmpeg || true
-          swift release/wtc-studio/display.swift
-          /usr/sbin/screencapture -x -D 1 -V 3 "$RUNNER_TEMP/probe.mov"
-          stat -f '%z bytes' "$RUNNER_TEMP/probe.mov"
+          echo "STUDIO=$RUNNER_TEMP/Studio" >> "$GITHUB_ENV"
+          echo "OUT=$RUNNER_TEMP/Output" >> "$GITHUB_ENV"
+          swiftc "$CI_DIR/display.swift" -o "$RUNNER_TEMP/display"
+          "$RUNNER_TEMP/display" "$RUNNER_TEMP/ready" > "$RUNNER_TEMP/modes" 2>&1 &
+          for i in {1..50};do if test -f "$RUNNER_TEMP/ready";then break;fi;sleep .25;done
+          test -f "$RUNNER_TEMP/ready"
           /usr/sbin/screencapture -x -D 1 "$RUNNER_TEMP/probe.png"
           sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/probe.png"
+          python -m pip install -q imageio-ffmpeg==0.6.0
+      - name: Prepare exact public Acycle and isotope inputs
+        run: python "$CI_DIR/prepare.py"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2024a
+          products: Signal_Processing_Toolbox Statistics_and_Machine_Learning_Toolbox Image_Processing_Toolbox Curve_Fitting_Toolbox
+      - name: Start the recording controller
+        run: |
+          python -u "$CI_DIR/screen.py" > "$RUNNER_TEMP/controller.log" 2>&1 &
+      - name: Show Acycle on the actual macOS desktop
+        uses: matlab-actions/run-command@v2
+        with:
+          command: addpath(fullfile(pwd,'release','wtc-studio'));hostStudio
+      - name: Encode small silent preview
+        if: always()
+        run: |
+          tail -c 1500 "$RUNNER_TEMP/controller.log" || true
+          bash "$CI_DIR/convert.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-calibration
+          path: ${{ runner.temp }}/Output/Preview.mp4
+          retention-days: 1
+          if-no-files-found: warn

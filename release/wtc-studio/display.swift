@@ -25,3 +25,7 @@ for (w,h) in wish {
 Thread.sleep(forTimeInterval:1.7)
 report("Selected:")
 print("Main bounds:", CGDisplayBounds(d), "Display ID:", d)
+if CommandLine.arguments.count>1 {
+    try "ready".write(toFile:CommandLine.arguments[1],atomically:true,encoding:.utf8)
+    Thread.sleep(forTimeInterval:2400)
+}
