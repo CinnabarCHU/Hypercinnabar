@@ -1,6 +1,19 @@
 # Acycle Harness 轻量接入包 0.7.2-3
 
-适用于已有官方 DeepSeek Harness.app、希望接入 Acycle 3.1.1 的 macOS 用户。计算代码和 Python wheel 来自已发布的 0.7.2 RC2；这是新的接入包装，不是 Acycle 算法升级。默认面向你已有的 Apple Silicon Mac + MATLAB R2024a。
+适用于已有官方 DeepSeek Harness.app、希望接入 Acycle 3.1.1 的 macOS 用户。基于 0.7.2 RC2 和 native-2 修订，增加两个年龄模型操作。默认面向你已有的 Apple Silicon Mac + MATLAB R2024a。
+
+## 年龄模型比较与报告 · chronology-1
+
+如果已安装其他 Light 版本，先完全退出官方 App，运行旧目录的 `Remove.command`，保留原工作区与会话目录。将新版解压到新的长期目录，运行 `Install.command`，按需指定原工作区，完成后运行 `Check.command` 并新建会话。不要在旧目录覆盖解压。使用现有调谐记录时需保留原工作区和 .acycle 中的结果、文件路径及校验值。
+
+**可以直接向 Acycle MATLAB 说：**
+
+> 请把这两个 acycle_tune 方案放在共同控制点范围内比较，画出年龄、相对同跨度匀速基线的差值和分段沉积速率，说明全段结果有多少时间依赖外推。请列出你认为证据更充分的方案及理由。最后用选定方案导出全段时长和我指定层位的相对年龄表，说明时间零点。
+
+- `acycle_compare` 保留原元数据模式。设 `view="age_model"`，传 2–8 个完成的调谐 run_ids；默认 `common_controls` 只在实测极值共同覆盖段归零比较。`common_valid` 允许已存的外推部分。传 `section_m` 时比较指定端点；除非明确指定 `outside="linear_extrapolate"`，不会延长原曲线。多代理需先核实同剖面同坐标，再用 `same_section=true`。
+- `acycle_report_age_model` 仅接受一条已完成的调谐记录。坐标用 `height_up` 或 `depth_down`，相对年龄从 `base` 或 `top` 起算。相对零点取所报区间端点；未提供区间时只报告保存的有效范围。可传 `claimed_duration_kyr` 核对文字时长，`rounding_kyr` 是显示步长；不会据此修改年龄曲线。
+- 示例：`{"run_id":"替换为真实调谐ID","coordinate":"depth_down","relative_to":"top","section_m":[0,10],"levels_m":[1,3,7]}`。长度输入均为米。超范围层位在 excluded_m 中列明，不当作已答。
+- 本地 MATLAB 输出年龄表、完整分段对照、原控制点、速率、PNG/SVG 和带校验值的 JSON。图中虚线是各自等时长匀速基准，非参考真值。只处理已保存的连续分段线性模型，不估计缺失时间、不引入外部年代约束、不评定哪条曲线正确。
 
 ## 先确认两个版本
 
@@ -77,7 +90,7 @@ python3 -I setup.py prepare --matlab "/Applications/MATLAB_R2024a.app/bin/matlab
 
 这会生成 `state/dsh-acycle-0.7.2-light.3.tgz`。支持的宿主也可在插件管理界面安装此文件。它的 bundle 已带本机路径，**无需手动合并 YAML**。若已有另一份 `dsh-acycle` 或旧的 Acycle 用户 patch，自动安装会停止，避免替换你的原配置。
 
-`state/mcp-server.json` 是等价的 stdio MCP 接入片段，供支持这种配置格式的客户端手动使用；它不是任意版本官方 Harness 的一键适配替代。Acycle 原生插件有 24 个工具（含附件导入），预设另外提供官方 web_search / web_fetch 两个工具，MCP/独立桥接有 23 个（不含宿主附件导入）。GUI 未开启时相关工具仍可发现，但调用会提示连接未就绪。
+`state/mcp-server.json` 是等价的 stdio MCP 接入片段，供支持这种配置格式的客户端手动使用；它不是任意版本官方 Harness 的一键适配替代。Acycle 原生插件有 25 个工具（含附件导入），预设另外提供官方 web_search / web_fetch 两个工具，MCP/独立桥接有 24 个（不含宿主附件导入）。GUI 未开启时相关工具仍可发现，但调用会提示连接未就绪。
 
 ## 随时移除
 

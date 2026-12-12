@@ -317,7 +317,10 @@ def check(root=ROOT):
                  input=request, capture_output=True, text=True)
     schemas = json.loads(output.stdout)
     names = [item['function']['name'] for item in schemas]
-    if len(names) != 23 or 'acycle_gui_inspect' not in names:
+    required = {'acycle_gui_inspect', 'acycle_analyze', 'acycle_tune', 'acycle_compare'}
+    if manifest.get('transport_patch') == 'chronology-1':
+        required.add('acycle_report_age_model')
+    if len(names) != len(set(names)) or not required.issubset(names):
         raise ValueError('Unexpected bridge tool schemas: ' + str(names))
     report = {'status': 'passed', 'source_files': len(manifest['files']),
               'bridge_tools': len(names), 'native_attachment_tool_adds': 1,

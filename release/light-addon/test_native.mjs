@@ -29,7 +29,7 @@ const ctx = new Context()
 try {
   for (const service of [SystemPrompt, Tools, Executor, Skills, Workspace].filter(Boolean)) await ctx.plugin(service)
   await ctx.plugin(plugin, config)
-  assert.equal(ctx.tools.schemas().length, 24)
+  assert.equal(ctx.tools.schemas().length, 25)
   const patch = JSON.parse(await readFile(join(dirname(resolve(pluginArg)), 'cordis.patch.yml'), 'utf8'))
   const webRow = patch[0].insert[0].config.plugins.find(p => p.id === 'acycle-web')
   assert.equal(webRow.name, '@deepseek-ai/dsh-tool-web')
@@ -45,8 +45,8 @@ try {
   await ctx.plugin(WebTool, {searchMaxResults: 10, searchMaxQueries: 10, searchSummaryMaxChars: 800,
     fetchTimeoutMs: 30000, searchTimeoutMs: 60000, fetchMaxOutputChars: 200000, ...webRow.config})
   const schemas = ctx.tools.schemas()
-  assert.equal(schemas.length, 26)
-  for (const name of ['acycle_import_attachment', 'web_search', 'web_fetch']) assert.ok(schemas.some(s => s.name === name))
+  assert.equal(schemas.length, 27)
+  for (const name of ['acycle_compare', 'acycle_report_age_model', 'acycle_import_attachment', 'web_search', 'web_fetch']) assert.ok(schemas.some(s => s.name === name))
   async function call(name, args, expectError = false) {
     const signal = new AbortController().signal
     const toolSet = version === '0.2.1-rc.3' ? undefined : await ctx.tools.resolve({
@@ -78,8 +78,8 @@ try {
     assert.match(JSON.stringify(page.value), /Example Domain/)
     publicFetch = true
   }
-  const report = {status: 'passed', official_tools_version: version, native_tools: 24,
-    total_preset_tools: 26, web_search_routing: 'controlled-provider-passed',
+  const report = {status: 'passed', official_tools_version: version, native_tools: 25,
+    total_preset_tools: 27, web_search_routing: 'controlled-provider-passed',
     public_http_fetch: publicFetch, paid_search_or_credentials_tested: false,
     structured_gui_failure_and_recovery: true,
     catalog_query: 'swa', matlab_executed: false, model_api_executed: false, desktop_app_tested: false}

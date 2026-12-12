@@ -73,7 +73,7 @@ class AddonTests(unittest.TestCase):
 
     def test_integrity_and_tools(self):
         self.setup.check(self.root)
-        self.assertEqual(json.loads((self.root / 'state/check.json').read_text())['bridge_tools'], 23)
+        self.assertEqual(json.loads((self.root / 'state/check.json').read_text())['bridge_tools'], 24)
 
     def test_private_bundle_changes_only_metadata_and_preset(self):
         original = self.root / 'runtime/packages/dsh-acycle-0.7.2.tgz'
@@ -116,7 +116,7 @@ class AddonTests(unittest.TestCase):
                                 input=''.join(json.dumps(m) + '\n' for m in messages), capture_output=True, text=True, check=True)
         replies = [json.loads(line) for line in result.stdout.splitlines()]
         self.assertIn('serverInfo', replies[0]['result'])
-        self.assertEqual(len(replies[1]['result']['tools']), 23)
+        self.assertIn('acycle_report_age_model', {t['name'] for t in replies[1]['result']['tools']})
 
     def bridge_call(self, name, arguments, timeout=15):
         request = {'action': 'call', 'name': name, 'arguments': arguments,
