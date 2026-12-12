@@ -1,0 +1,70 @@
+name: CIP | DeepSeek Harness and Acycle | Max 128K
+on:
+  push:
+    branches: [test/cip-harness-max-20261212]
+    paths: ['harness/validation/cip-harness/**', '.github/workflows/acycle-cip-harness-max.yml']
+permissions: {contents: read}
+jobs:
+  solve:
+    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/cip-harness-max-20261212'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: {case: [A, B, C, D, E]}
+    env:
+      CASE_ID: ${{ matrix.case }}
+      MW_BATCH_LICENSING_ONLINE: 'true'
+    defaults:
+      run:
+        working-directory: harness/validation/cip-harness
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.3'}
+      - name: Install official SDK, unmodified release and one participant dataset
+        run: |
+          set -eu
+          cp ../openai-matlab/package*.json .
+          npm ci --no-audit --no-fund
+          node node_modules/@deepseek-ai/dsh-subprocess-local/scripts/ensure-spawn-helper.mjs
+          python -m pip install --quiet numpy scipy pandas openpyxl xlrd pillow pymupdf
+          chmod +x ../openai-matlab/matlab-launcher.py
+          export MATLAB_EXECUTABLE="$GITHUB_WORKSPACE/harness/validation/openai-matlab/matlab-launcher.py"
+          echo "MATLAB_EXECUTABLE=$MATLAB_EXECUTABLE" >> "$GITHUB_ENV"
+          python prepare_one.py "$RUNNER_TEMP/cip-host" "$CASE_ID"
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2024b
+          products: Signal_Processing_Toolbox Statistics_and_Machine_Learning_Toolbox Curve_Fitting_Toolbox Optimization_Toolbox
+      - uses: actions/checkout@v4
+        with:
+          repository: matlab-actions/run-command
+          ref: 37b454c384483087929a3d652be474ba585a9659
+          path: .ci-mathworks
+          persist-credentials: false
+      - name: Test the MATLAB launcher before model access
+        run: |
+          set -eu
+          export ACYCLE_MW="$GITHUB_WORKSPACE/.ci-mathworks/dist/bin/glnxa64/run-matlab-command"
+          chmod +x "$ACYCLE_MW"
+          echo "ACYCLE_MW=$ACYCLE_MW" >> "$GITHUB_ENV"
+          "$MATLAB_EXECUTABLE" -batch "assert(~isempty(which('pmtm'))); disp(version);"
+      - name: Independent session via official Harness
+        id: live
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 || secrets.DEEPSEEK_API_KEY }}
+        run: |
+          set -eu
+          umask 077
+          node run.mjs "$RUNNER_TEMP/cip-host" "$CASE_ID" 2>"$RUNNER_TEMP/cip-host/stderr"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.live.outcome == 'success' || steps.live.outcome == 'failure') }}
+        with:
+          name: cip-harness-${{ matrix.case }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 1
+          path: ${{ runner.temp }}/cip-host/public/*.json
+          if-no-files-found: warn
+
