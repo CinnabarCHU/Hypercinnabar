@@ -1,0 +1,25 @@
+name: WTC | macOS studio test
+on:
+  push:
+    branches: ['test/wtc-mac-screen-20261213']
+    paths: ['.github/workflows/acycle-wtc-studio-mac.yml', 'release/wtc-studio/**']
+permissions:
+  contents: read
+jobs:
+  screen:
+    if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/wtc-mac-screen-20261213'
+    runs-on: macos-15
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect Apple display modes and test video capture with no credentials
+        run: |
+          sw_vers
+          command -v ffmpeg || true
+          swift release/wtc-studio/display.swift
+          /usr/sbin/screencapture -x -D 1 -V 3 "$RUNNER_TEMP/probe.mov"
+          stat -f '%z bytes' "$RUNNER_TEMP/probe.mov"
+          /usr/sbin/screencapture -x -D 1 "$RUNNER_TEMP/probe.png"
+          sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/probe.png"
