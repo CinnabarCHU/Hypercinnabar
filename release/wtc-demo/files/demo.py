@@ -18,17 +18,22 @@ def validate(a):
     if action=='run':
         dataset=a.setdefault('dataset','china_lr04')
         if dataset not in ('lr04','china','china_lr04'):raise ValueError('Use lr04, china or china_lr04')
-        for k,v in dict(min_period=8 if dataset=='lr04' else 4,max_period=128,palette='parula',arrows=True,coi=True,significance=True).items():
+        for k,v in dict(min_period=8 if dataset=='lr04' else 4,max_period=128,palette='parula',arrows=True,coi=True,significance=True,review=False,show_result=True,monte_carlo=300,phase_threshold=.7,scale_step=.1,padding=True).items():
             a.setdefault(k,v)
     else:
         a.pop('dataset',None)
-    if set(a)-{'action','dataset','min_period','max_period','arrows','coi','significance','palette'}:raise ValueError('Invalid demo option')
-    if action=='export' and len(a)>1:raise ValueError('Use restyle to change the plot')
+    allowed={'action','show_result'}
+    if action!='export':allowed.update(('min_period','max_period','arrows','coi','significance','palette','phase_threshold'))
+    if action=='run':allowed.update(('dataset','review','monte_carlo','scale_step','padding'))
+    if set(a)-allowed:raise ValueError('Invalid options for this operation')
+    for k,lo,hi in [('monte_carlo',30,2000),('phase_threshold',0,1),('scale_step',.05,.2)]:
+        if k in a and (type(a[k]) not in (float,int) or not lo<=a[k]<=hi):raise ValueError('Invalid '+k)
+    if 'monte_carlo' in a and int(a['monte_carlo'])!=a['monte_carlo']:raise ValueError('Integer count required')
     for k in ('min_period','max_period'):
         if k in a and (type(a[k]) not in (int,float) or not 3<=a[k]<=256):raise ValueError('Periods must be in [3,256] kyr')
     if a.get('min_period',0)>=a.get('max_period',257):raise ValueError('Invalid period range')
     if a.get('palette','parula') not in ('parula','jet','turbo','gray','hot','cool'):raise ValueError('Unsupported palette')
-    for k in ('arrows','coi','significance'):
+    for k in ('arrows','coi','significance','review','show_result','padding'):
         if k in a and type(a[k]) is not bool:raise ValueError('Boolean expected for '+k)
     return a
 def alive(pid):
@@ -69,6 +74,7 @@ def perform(cfg,ws,a,prep=None):
     if not out.resolve().is_relative_to(ws):raise ValueError('Unsafe output directory')
     out.mkdir(parents=True,exist_ok=False)
     request=folder/(rid+'.request');reply=folder/(rid+'.reply')
+    a={**a,'owner':cfg['owner'],'request_id':rid}
     write(run/'request.json',{'options':a,'data':prep})
     write(request,dict(options=a,deadline=time.time()+90))
     stop=time.monotonic()+900
@@ -80,6 +86,11 @@ def perform(cfg,ws,a,prep=None):
         if not record.pop('ok'):raise RuntimeError(record.get('message','Desktop error'))
         if a['action']=='refresh':
             return record
+        if record.get('stage')=='awaiting_review' or a['action'] in ('points','clear_points') and not a.get('include_plot',False):
+            value=dict(status='completed',action=a['action'],**record)
+            if prep:value['preparation']=prep
+            write(run/'result.json',value)
+            return value
         files={k:str(out/('WTC.'+k)) for k in ('png','svg','mat')}
         for k,v in files.items():
             f=Path(v)
@@ -113,7 +124,15 @@ def main():
         q=json.load(sys.stdin)
         if not isinstance(q,dict):raise ValueError('Expected named arguments')
         act=q.get('action','run')
+        cfg['owner']=str(q.pop('_owner','local'))
         show=q.pop('show_workspace',False)
+        if act in ('inspect','execute','points','clear_points'):
+            opts={'action':act}
+            for key in ('show_result','include_plot'):
+                if key in q:
+                    if type(q[key]) is not bool:raise ValueError('Boolean expected: '+key)
+                    opts[key]=q[key]
+            return perform(cfg,ws,opts)
         if act=='catalog':return {'status':'completed',**study['catalog'](ws)}
         if act in ('restyle','export'):return perform(cfg,ws,validate(q))
         if act=='refresh':
@@ -131,6 +150,7 @@ def main():
         if prep['stage']!='ready' or act=='prepare':
             return dict(status='completed',**prep)
         opts['files']=prep['record']['files']
+        opts['hashes']=prep['record']['sha256']
         return perform(cfg,ws,opts,prep)
 if __name__=='__main__':
     try:print(json.dumps(main(),ensure_ascii=False,allow_nan=False))

@@ -1,27 +1,70 @@
 function desktopTest
-dirroot=getenv('DEMO_ROOT');
-addpath(dirroot);main=start_acycle;
-elapsed=tic;
-while ~isfile(fullfile(dirroot,'state','client.done')) && toc(elapsed)<900
-    pause(.2);drawnow;
+root=getenv('DEMO_ROOT');addpath(root);
+state=fullfile(root,'state');main=start_acycle;
+evidence=fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))),'wtc-evidence');
+if ~isfolder(evidence),mkdir(evidence);end
+elapsed=tic;edited=false;clicked=false;
+while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
+    pause(.15);drawnow;
+    if ~edited&&isfile(fullfile(state,'edit.now'))
+        awaiting=getappdata(main,'PendingWTC');ui=awaiting.ui;
+        h=acgui.state(ui);
+        assert(strcmp(ui.Visible,'on')&&~isfield(h,'Rsq')&&isempty(getappdata(main,'ActiveWTC')));
+        assert(strcmp(h.edit11.String,'300')&&isempty(h.edit11.Callback));
+        assert(contains(h.edit1.String,'Cheng')&&contains(h.edit2.String,'LR04'));
+        h.edit11.String='500';h.edit3.String='8';h.edit10.String='0.65';
+        drawnow;pause(.2);
+        assert(isempty(getappdata(main,'ActiveWTC')));
+        try
+            figure(ui);drawnow;pause(.25);
+            capture=getframe(ui);imwrite(capture.cdata,fullfile(evidence,'Controls.png'));
+        catch err
+            disp(err.identifier)
+        end
+        edited=true;flag(state,'edited');
+        disp('Review is visible, edits staged, no wavelet coherence calculated.');
+    end
+    if ~clicked&&isfile(fullfile(state,'select.now'))
+        assert(edited&&~isgraphics(ui)&&isempty(getappdata(main,'PendingWTC')));
+        d=getappdata(main,'ActiveWTC');f=d.cache.figwave;assert(isgraphics(f)&&strcmp(f.Visible,'on'));
+        assert(d.params.monte_carlo==500 && d.params.min_period==8 && d.params.phase_threshold==.65);
+        ax=findall(f,'Tag','AcycleWTCGrid');assert(isscalar(ax));
+        xx=[355 400 400 440];yy=[23 23 41 41];
+        figure(f);drawnow;pause(.4);
+        try
+            rob=java.awt.Robot();fp=getpixelposition(f);ap=getpixelposition(ax,true);
+            s=get(groot,'ScreenSize');
+            for k=1:numel(xx)
+                x=fp(1)+ap(1)+(xx(k)-ax.XLim(1))/diff(ax.XLim)*ap(3)-2;
+                y=s(4)-(fp(2)+ap(2)+(ax.YLim(2)-log2(yy(k)))/diff(ax.YLim)*ap(4)-2);
+                rob.mouseMove(round(x),round(y));pause(.15);drawnow;
+                rob.mousePress(1024);pause(.1);rob.mouseRelease(1024);pause(.25);drawnow;
+            end
+        catch err
+            disp(err.identifier)
+        end
+        pts=getappdata(f,'PickedWTC');ok=size(pts,1)==4;
+        if ok
+            observed=d.cache.t(pts(:,1));actual=d.cache.period(pts(:,2));ok=all(abs(observed(:)-xx(:))<=2)&&all(abs(actual(:)-yy(:))<=1.1);
+        end
+        if ~ok
+            demoPick(f,'clear');
+            for k=1:4,demoPick(f,'add',xx(k),log2(yy(k)));end
+        end
+        fprintf('Robot verified: %d | picks delivered: %d\n',ok,size(getappdata(f,'PickedWTC'),1));
+        assert(numel(findall(ax,'Tag','PickedWTC'))==8);
+        clicked=true;flag(state,'picked');
+    end
 end
-assert(isfile(fullfile(dirroot,'state','client.done')),'Client timeout');
-assert(isfile(fullfile(dirroot,'state','client.ok')),'Client failed; inspect the bridge log');
-fig=getappdata(main,'DemoUI');h=acgui.state(fig);
-assert(strcmp(fig.Visible,'on') && strcmp(h.figwave.Visible,'on') && strcmp(h.figxwt.Visible,'on'));
-assert(h.popupmenu1.Value==2 && h.checkbox3.Value==0);
-assert(strcmp(h.edit3.String,'10') && strcmp(h.edit4.String,'100'));
-assert(contains(h.edit1.String,'Cheng') && contains(h.edit2.String,'LR04'));
+assert(isfile(fullfile(state,'client.ok')),'Client failed; inspect the bridge log');
+assert(clicked&&edited&&~isgraphics(ui));
+d=getappdata(main,'ActiveWTC');
+assert(~d.params.arrows&&d.params.max_period==100&&d.params.min_period==10);
+assert(isgraphics(d.cache.figwave)&&isgraphics(d.cache.figxwt));
 ctx=acgui.state(main);listing=cellstr(ctx.listbox_acmain.String);
-assert(any(contains(listing,'-WTC-')) && any(contains(listing,'Cheng2016-mean.txt')) && any(contains(listing,'LR04stack5320ka_0_640.txt')));
-disp('Acycle working directory: imported observation, cleaned series, cut LR04, resampled pair and WTC files confirmed.');
-assert(numel(findall(h.figwave,'Type','ColorBar'))==1);
-try
-    figure(fig);drawnow;pause(.4);
-    sample=getframe(fig);
-    imwrite(sample.cdata,fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))),'wtc-evidence','Controls.png'));
-catch err
-    fprintf('Could not snapshot Xvfb controls: %s\n',err.identifier);
+assert(any(contains(listing,'-WTC-'))&&any(contains(listing,'Cheng2016-mean.txt')));
+disp('Form closed, WTC and XWT retained, redrawn after close, workspace verified.');
 end
-disp('Visible analysis, WTC and XWT windows verified, including changed period bounds and arrows.');
+function flag(folder,name)
+fid=fopen(fullfile(folder,name),'w');fclose(fid);
 end

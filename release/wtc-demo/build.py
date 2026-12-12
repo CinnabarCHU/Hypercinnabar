@@ -5,7 +5,7 @@ import numpy as np
 from scipy.io import loadmat
 here=Path(__file__).resolve().parent
 repo=here.parents[1]
-target=Path(sys.argv[1]).resolve()/'Acycle_Harness_Light_0.7.2-demo.2'
+target=Path(sys.argv[1]).resolve()/'Acycle_Harness_Light_0.7.2-demo.3'
 target.mkdir(parents=True,exist_ok=True)
 base=Path(sys.argv[2]) if len(sys.argv)>2 else target.parent/'light.zip'
 if not base.exists():
@@ -32,7 +32,7 @@ with zipfile.ZipFile(target/'payload.zip','w',zipfile.ZIP_DEFLATED,compresslevel
         b=src.read('objects/'+h);assert sha(b)==h
         z.writestr('objects/'+h,b)
     z.writestr('manifest.json',json.dumps(dict(files=files)))
-save('DISTRIBUTION.json',json.dumps(dict(version='0.7.2-demo.2',base='0.7.2-3',payload_sha256=sha((target/'payload.zip').read_bytes()),file_count=len(files)),indent=2))
+save('DISTRIBUTION.json',json.dumps(dict(version='0.7.2-demo.3',base='0.7.2-3',payload_sha256=sha((target/'payload.zip').read_bytes()),file_count=len(files)),indent=2))
 # Ship only Acycle source inputs; NOAA data must actually be fetched or supplied.
 la=loadmat(io.BytesIO(get('acycle/upstream/master/data/La04.mat')))['data']
 assert np.array_equal(la[:2601,0],np.arange(2601))
@@ -53,19 +53,32 @@ def store(n,s):
     save('desktop/'+n+'.m','% Demo adaptation of Acycle 3.1.1 (dcba427), see SOURCES.md\n'+s)
 gui=script('guicode/waveletGUI')
 gui=changed(gui,'function varargout = waveletGUI(varargin)','function varargout = demoWaveletGUI(varargin)')
-gui=changed(gui,'handles = initState(handles, ctx);','handles = initState(handles, ctx);\ndemoConfigure(handles,ctx.demoOptions);')
+gui=gui[:gui.index('acgui.state(handles.waveletGUIfig, handles);')]+"""demoConfigure(handles,ctx.demoOptions);
+acgui.state(handles.waveletGUIfig,handles);
+varargout{1}=handles.waveletGUIfig;
+end
+
+"""+gui[gui.index('function handles = buildUI'):]
+gui=changed(gui,"figure('Name','Acycle: Wavelet',","figure('Visible','off','Name','Acycle: Wavelet',")
+gui=changed(gui,"[~,period,~,coi] = wavelet(data(:,2),dt,pad,dss,s0,j1,mother,param);",
+    "fac=4*pi/(6+sqrt(38)); period=fac*s0; coi=fac/sqrt(2)*dt*floor((numel(time)-1)/2);")
 gui=changed(gui,'wavecoh_readGUI;','demoRead;')
 gui=changed(gui,'wavecoh_update_plots;','demoPlots;')
 store('demoWaveletGUI',gui)
 read=script('package/wavelet/wavecoh_readGUI')
 read=changed(read,"s2(s2 == ' ') = [];","s2 = strtrim(s2);")
-store('demoRead',read)
+store('demoRead',changed(read,'wtcML;','demoWtcML;'))
+store('demoWtcML',changed(script('package/wavelet/wtcML'),'wtcsignif(','demoWtcSignif('))
+sig=changed(script('package/wavelet/wtcsignif'),'wtcsignif(','demoWtcSignif(')
+sig=changed(sig,'last.mccount>=mccount','last.mccount==mccount')
+sig=changed(sig,"cachedir=fullfile(cachedir,'.cache');","cachedir=fullfile(cachedir,'.cache'); if ~isfolder(cachedir), mkdir(cachedir); end")
+store('demoWtcSignif',sig)
 draw=script('package/wavelet/wavecoh_update_plots')
 draw=changed(changed(draw,'wavecoh_update_wtc','demoMap'),'wavecoh_update_xwt','demoCross')
 draw=draw.replace('[0.54,0.54,0.42,0.40]','[0.406,0.21,0.576,0.70]')
 for j in [1,2]:
     draw=changed(draw,f"ylabel('Value of series #{j}')",f"demoSeriesLabel(handles.edit{j}.String,{j})")
-store('demoPlots',draw)
+store('demoPlots',changed(draw,'figure(handles.waveletGUIfig)','% Focus stays on the result.'))
 for kind,file in [('wtc','demoMap'),('xwt','demoCross')]:
     s=script('package/wavelet/wavecoh_update_'+kind)
     s=changed(s,'pcolor(','imagesc(').replace('shading interp','')
@@ -96,9 +109,9 @@ with tarfile.open(fileobj=io.BytesIO(get('packages/dsh-acycle-0.7.2.tgz')),mode=
 s=original('setup.py').decode()
 s=s[:s.index('def python_environment')]+s[s.index('def choose'):]
 s=s[:s.index('def package_bundle')]+(here/'installer.py.inc').read_text()+'\n\n'+s[s.index('def host('):]
-s=changed(s,'dsh-acycle','dsh-acycle-wtc-demo2').replace('0.7.2-light.3','0.7.2-demo.2')
-s=s.replace('preset-acycle','preset-wtcdemo2').replace('acycle-native','wtcdemo2-native')
-s=s[:s.index("    print('接入完成")]+"""    print('演示版安装完成。重新打开 Harness，选择 Acycle WTC Demo 2，新建会话。')
+s=changed(s,'dsh-acycle','dsh-acycle-wtc-demo3').replace('0.7.2-light.3','0.7.2-demo.3')
+s=s.replace('preset-acycle','preset-wtcdemo3').replace('acycle-native','wtcdemo3-native')
+s=s[:s.index("    print('接入完成")]+"""    print('演示版安装完成。重新打开 Harness，选择 Acycle WTC Demo 3，新建会话。')
 
 
 """+s[s.index('def remove('):]

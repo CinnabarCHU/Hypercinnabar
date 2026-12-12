@@ -14,7 +14,10 @@ if strcmp(q.action,'refresh')
         'lr_visible',any(contains(listing,'LR04stack5320ka_0_640-rsp1.txt')));
     return
 end
-if strcmp(q.action,'run')
+isRun=strcmp(q.action,'run');
+waiting=getappdata(main,'PendingWTC');
+if isRun
+    assert(isempty(waiting)||~isgraphics(waiting.ui),'A parameter review is open. Inspect it or close the old window first.');
     if strcmp(q.dataset,'lr04')
         seed=20261213;
     elseif strcmp(q.dataset,'china')
@@ -42,47 +45,148 @@ if strcmp(q.action,'run')
     if ~isfield(ctx,'val1'),ctx.val1=1;end
     if ~isfield(ctx,'path_temp'),ctx.path_temp=tempdir;end
     ctx.demoOptions=q;
-    oldrng=rng;reset=onCleanup(@()rng(oldrng)); %#ok<NASGU>
-    rng(seed,'twister');
     ui=demoWaveletGUI(ctx);
-    setappdata(ui,'DemoDataset',q.dataset);
-    setappdata(main,'DemoUI',ui);
-else
-    ui=getappdata(main,'DemoUI');
-    assert(isscalar(ui)&&isgraphics(ui),'Run a demo first. The parameter window was closed.');
+    waiting=struct('ui',ui,'q',q,'seed',seed,'window',ui.Number);
+    setappdata(main,'PendingWTC',waiting);
 end
-handles=acgui.state(ui);dataset=getappdata(ui,'DemoDataset');
-assert(get(handles.popupmenu1,'Value')==2,'Choose Grinsted WTC or start a new demonstration.');
-assert(isfield(handles,'Rsq')&&isgraphics(handles.figwave),'The WTC figure was closed. Start a new demo.');
+if isRun || any(strcmp(q.action,{'inspect','execute'}))
+    assert(~isempty(waiting)&&isgraphics(waiting.ui),'Review window closed. Ask to open parameters again.');
+    assert(strcmp(waiting.q.owner,q.owner),'Review belongs to another session.');
+    ui=waiting.ui; h=acgui.state(ui);
+    [r,p]=summary(ui,h,waiting);
+    if (isRun && q.review) || strcmp(q.action,'inspect')
+        result=r;return
+    end
+    assert(isempty(r.validation_error),r.validation_error);
+    opts=waiting.q;
+    checkData(opts,workspace);
+    if ~isRun && isfield(q,'show_result'),opts.show_result=q.show_result;end
+    beforeRun=r; beforeRun.stage='executed';
+    oldrng=rng;reset=onCleanup(@()rng(oldrng)); %#ok<NASGU>
+    rng(waiting.seed,'twister');
+    controls=findall(ui,'Enable','on','Type','uicontrol');
+    set(controls,'Enable','inactive');
+    set(ui,'CloseRequestFcn',@(src,evt)disp('WTC in progress.'));
+    try
+        h=compute(h);
+        h.edit1=struct('String',r.series_1);h.edit2=struct('String',r.series_2);
+        h=demoRedraw(h,p);
+        data=struct('cache',h,'params',p,'review',beforeRun,'dataset',opts.dataset,...
+            'window',waiting.window,'owner',q.owner,'visible',opts.show_result,'job',q.request_id);
+        attach(data);
+        result=saveLive(data,out);
+    catch err
+        if isgraphics(ui)
+            set(ui,'CloseRequestFcn','closereq','Visible','on');
+            set(controls(isgraphics(controls)),'Enable','on');
+        end
+        rethrow(err)
+    end
+    delete(ui);rmappdata(main,'PendingWTC');
+    result.form_closed=~isgraphics(ui);
+    setappdata(main,'ActiveWTC',data);
+    return
+end
+data=getappdata(main,'ActiveWTC');
+assert(~isempty(data)&&isgraphics(data.cache.figwave),'No live WTC result. Run analysis first.');
+assert(strcmp(data.owner,q.owner),'The current result belongs to another session.');
+assert(isempty(waiting)||~isgraphics(waiting.ui),'Finish the pending review before using the last plot.');
+fig=data.cache.figwave;
 if strcmp(q.action,'restyle')
-    assert(handles.checkbox7.Value==0,'Turn off Save result before restyling.');
-    demoConfigure(handles,q);
-    handles.wavehastorerun=0;
-    demoRead;
-    demoPlots;
-    acgui.state(ui,handles);
+    p=data.params;
+    keys={'palette','arrows','min_period','max_period','coi','significance','phase_threshold'};
+    for k=1:numel(keys)
+        key=keys{k};if isfield(q,key),p.(key)=q.(key);end
+    end
+    assert(p.min_period<p.max_period,'Min period must be less than max period.');
+    data.params=p;
+    data.cache=demoRedraw(data.cache,p);
+    attach(data);
+elseif strcmp(q.action,'points')||strcmp(q.action,'clear_points')
+    if strcmp(q.action,'clear_points'),demoPick(fig,'clear');end
+    result=demoEvidence(fig,data);
+    if ~isfield(q,'include_plot') || ~q.include_plot,return;end
+elseif ~strcmp(q.action,'export')
+    error('Unknown WTC action.');
 end
-wtc=handles.figwave; cross=handles.figxwt;
-if isgraphics(cross)
-    set(cross,'Name',['Acycle XWT | ' dataset],'Visible','on');
+if isfield(q,'show_result'),data.visible=q.show_result;end
+result=saveLive(data,out);
+setappdata(main,'ActiveWTC',data);
 end
-set(wtc,'Name',['Acycle WTC | ' dataset],'Visible','on','PaperPositionMode','auto','InvertHardcopy','off');
-figure(wtc);drawnow;
-R2=handles.Rsq;age=handles.t;coi=handles.coi;period=handles.period;
-ratio95=handles.wtcsig;phase=angle(handles.Wxy);
-if strcmp(dataset,'lr04'),band=[36 46];else,band=[18 24];end
+
+function handles=compute(handles)
+handles.wavehastorerun=1;
+demoRead;
+end
+
+function checkData(q,ws)
+for k=1:2
+    path=fullfile(ws,q.files{k});
+    f=fopen(path,'rb');assert(f>=0,'Missing input. Reopen the parameter review.');
+    bytes=fread(f,inf,'*uint8');fclose(f);
+    md=java.security.MessageDigest.getInstance('SHA-256');
+    hash=lower(reshape(dec2hex(typecast(md.digest(typecast(bytes,'int8')),'uint8'),2).',1,[]));
+    assert(strcmp(hash,q.hashes{k}),'Data changed since review. Close this form and check your input again.');
+end
+end
+function [r,p]=summary(ui,h,w)
+p=demoParams(h); a=getappdata(ui,'AcycleDefaults'); b=getappdata(ui,'Proposal');
+message='';
+if ~(isfinite(p.min_period)&&isfinite(p.max_period)&&p.min_period>=2&&p.min_period<p.max_period&&p.max_period<=512)
+    message='Period range must increase within 2–512 kyr.';
+elseif ~(p.monte_carlo>=30&&p.monte_carlo<=2000&&p.monte_carlo==round(p.monte_carlo))
+    message='MC pairs must be an integer from 30 to 2000.';
+elseif ~(p.phase_threshold>=0&&p.phase_threshold<=1)
+    message='Phase threshold must be between 0 and 1.';
+elseif ~(p.scale_step>=.05&&p.scale_step<=.2)
+    message='Scale step must be between 0.05 and 0.2 octaves.';
+end
+r=struct('stage','awaiting_review','computed',false,'dataset',w.q.dataset,'window',w.window,...
+'series_1',h.edit1.String,'series_2',h.edit2.String,'defaults',a,'proposed',b,'current',p,...
+'agent_changes',changes(a,b),'human_changes',changes(b,p),'validation_error',message);
+end
+
+function v=changes(a,b)
+v=struct();names=fieldnames(a);
+for k=1:numel(names)
+    key=names{k};
+    if ~isequaln(a.(key),b.(key)),v.(key)=struct('from',a.(key),'to',b.(key));end
+end
+end
+
+function attach(d)
+f=d.cache.figwave;
+if ~isappdata(f,'PickedWTC'),setappdata(f,'PickedWTC',zeros(0,2));end
+setappdata(f,'WTCage',d.cache.t(:));setappdata(f,'WTCperiod',d.cache.period(:));
+set(f,'WindowButtonDownFcn',@(fig,evt)demoPick(fig,'mouse'),...
+    'Name',['Acycle WTC | ' d.dataset ' | Click: mark   Right-click: undo   Shift-click: clear'],...
+    'NumberTitle','off','PaperPositionMode','auto','InvertHardcopy','off');
+demoPick(f,'paint');
+end
+function result=saveLive(d,out)
+h=d.cache;wtc=h.figwave;cross=h.figxwt;
+if isgraphics(cross),set(cross,'Name',['Acycle XWT | ' d.dataset]);end
+if d.visible
+    if isgraphics(cross),set(cross,'Visible','on');end
+    figure(wtc);set(wtc,'Visible','on');
+else
+    if isgraphics(cross),set(cross,'Visible','off');end
+    set(wtc,'Visible','off');
+end
+drawnow;
+R2=h.Rsq;age=h.t;coi=h.coi;period=h.period;
+ratio95=h.wtcsig;phase=angle(h.Wxy);
+if strcmp(d.dataset,'lr04'),band=[36 46];else,band=[18 24];end
 ok=period(:)>=band(1) & period(:)<=band(2) & period(:)<=coi(:)';
-assert(all(isfinite(R2(ok)))&&any(ok,'all'),'No valid WTC cells.');
-assert(isequal(size(R2),[numel(period) numel(age)]),'WTC grid shape mismatch.');
-first=handles.edit1.String;second=handles.edit2.String;
-set(wtc,'PaperPositionMode','auto');
+assert(any(ok,'all')&&all(isfinite(R2(ok))),'No valid WTC cells.');
+result=demoEvidence(wtc,d);
+result.review=d.review;result.review.computed=true;result.form_closed=true;
+result.median_R2=median(R2(ok));result.coverage95=mean(ratio95(ok)>1);
+result.band_kyr=band;result.n=numel(age);
+result.window=d.window;result.figure=wtc.Number;result.visible=strcmp(wtc.Visible,'on');
+result.arrows=d.params.arrows;result.min_period=d.params.min_period;result.max_period=d.params.max_period;
+first=d.review.series_1;second=d.review.series_2;parameters=d.params;points=result.points;
 print(wtc,fullfile(out,'WTC.svg'),'-dsvg','-painters');
 print(wtc,fullfile(out,'WTC.png'),'-dpng','-r150');
-save(fullfile(out,'WTC.mat'),'R2','age','period','phase','coi','ratio95','band','first','second','-v7');
-result=struct('dataset',dataset,'series_1',first,'series_2',second,'band_kyr',band,...
-    'median_R2',median(R2(ok)),'coverage95',mean(ratio95(ok)>1),...
-    'phase_concentration',abs(mean(exp(1i*phase(ok)))),'n',numel(age),...
-    'min_period',str2double(handles.edit3.String),'max_period',str2double(handles.edit4.String),...
-    'arrows',logical(handles.checkbox3.Value),'window',ui.Number,'figure',wtc.Number,...
-    'visible',strcmp(ui.Visible,'on')&&strcmp(wtc.Visible,'on'),'source','Acycle waveletGUI / wtcML');
+save(fullfile(out,'WTC.mat'),'R2','age','period','phase','coi','ratio95','band','first','second','parameters','points','-v7');
 end

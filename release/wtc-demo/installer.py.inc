@@ -1,11 +1,11 @@
 def package_bundle(settings,root=ROOT):
-    native={'id':'wtcdemo2-native','name':PACKAGE,'config':{
+    native={'id':'wtcdemo3-native','name':PACKAGE,'config':{
         'python':settings['python'],'demoRoot':str(root),'workspace':settings['workspace']}}
-    preset={'id':'preset-wtcdemo2','name':'@deepseek-ai/dsh-agent-preset','config':{
-        'id':'acycle-wtc-demo2','name':'Acycle WTC Demo 2','order':0,
-        'description':'Acycle Agent Toolkit · NOAA 数据下载 · 预处理选择 · 小波相干',
-        'plugins':[native,{'id':'wtcdemo2-present','name':'@deepseek-ai/dsh-tool-present'},
-            {'id':'wtcdemo2-ask','name':'@deepseek-ai/dsh-tool-ask-user'}]}}
+    preset={'id':'preset-wtcdemo3','name':'@deepseek-ai/dsh-agent-preset','config':{
+        'id':'acycle-wtc-demo3','name':'Acycle WTC Demo 3','order':0,
+        'description':'Acycle Agent Toolkit · 参数交接 · 小波相干 · 图上选点',
+        'plugins':[native,{'id':'wtcdemo3-present','name':'@deepseek-ai/dsh-tool-present'},
+            {'id':'wtcdemo3-ask','name':'@deepseek-ai/dsh-tool-ask-user'}]}}
     metadata={'name':PACKAGE,'version':PACKAGE_VERSION,'license':'GPL-3.0-or-later',
         'type':'module','main':'index.mjs','exports':{'.':'./index.mjs','./package.json':'./package.json'},
         'engines':{'node':'>=24.9.0','dsh':' || '.join(SUPPORTED)},

@@ -1,19 +1,32 @@
 function demoConfigure(h,q)
-% Native Acycle controls remain interactive after this preset.
-if isfield(q,'min_period'),set(h.edit3,'String',num2str(q.min_period));end
-if isfield(q,'max_period'),set(h.edit4,'String',num2str(q.max_period));end
-if isfield(q,'arrows'),set(h.checkbox3,'Value',double(q.arrows));end
-if isfield(q,'coi'),set(h.checkbox8,'Value',double(q.coi));end
-if isfield(q,'significance'),set(h.checkbox9,'Value',double(q.significance));end
-if isfield(q,'palette')
-    names=get(h.popupmenu3,'String');if ischar(names),names=cellstr(names);end;idx=find(strcmp(names,q.palette),1);
-    assert(~isempty(idx),'Invalid palette.');set(h.popupmenu3,'Value',idx);
-end
-assert(str2double(h.edit3.String)<str2double(h.edit4.String),'Please choose increasing period limits.');
-if strcmp(q.action,'run')
-    set(h.edit10,'String','0.7');set(h.edit11,'String','300');
-    set(h.edit8,'String','4 8 16 23 41 64 100 128 256');
-    set(h.waveletGUIfig,'Units','normalized','Position',[.015 .49 .38 .42],'Visible','on');
-end
-drawnow;
+% Stage native controls without dispatching Acycle's eager compute callbacks.
+ui=h.waveletGUIfig;
+setappdata(ui,'AcycleDefaults',demoParams(h));
+set(findall(ui,'Type','uicontrol'),'Callback',[]);
+locked={h.edit1,h.edit2,h.edit7,h.edit8,h.edit6,h.edit9,h.popupmenu1,h.popupmenu2,...
+    h.pushbutton1,h.pushbutton3,h.radiobutton1,h.radiobutton2,h.radiobutton3,h.radiobutton4,...
+    h.checkbox4,h.checkbox5,h.checkbox6,h.checkbox7,h.checkbox10,h.checkbox11,h.checkbox12};
+for k=1:numel(locked),set(locked{k},'Enable','inactive');end
+set(h.edit3,'String',num2str(q.min_period));set(h.edit4,'String',num2str(q.max_period));
+set(h.edit5,'String',num2str(q.scale_step));set(h.edit10,'String',num2str(q.phase_threshold));
+set(h.edit11,'String',num2str(q.monte_carlo),'Position',[.65 .08 .17 .25]);
+set(h.text13,'Position',[.39 .09 .26 .22],'String','MC pairs');
+set(h.text4,'String','Min');set(h.text5,'String','Max');set(h.text6,'String','Scale step');
+set(h.checkbox3,'Value',q.arrows,'String','Phase R² ≥');
+set(h.edit10,'Position',[.205 .5 .07 .2]);
+set(h.checkbox8,'Value',q.coi,'String','COI');set(h.checkbox9,'Value',q.significance,'String','95% contour');
+set(h.checkbox1,'Value',q.padding);
+names=h.popupmenu3.String;if ischar(names),names=cellstr(names);end
+idx=find(strcmp(names,q.palette),1);assert(~isempty(idx),'Invalid palette.');
+set(h.popupmenu3,'Value',idx);
+set(h.edit8,'String','4 8 16 23 41 64 100 128 256');
+set(h.uipanel3,'Title','Harness');
+set(h.checkbox7,'Visible','off');
+set(h.pushbutton2,'Visible','off');
+uicontrol(h.uipanel3,'Style','text','Units','normalized','Position',[.035 .06 .93 .86],...
+    'String',{'Edit here.';'Then say';'"Run" in';'Harness.'},'FontWeight','bold','ForegroundColor',[.05 .33 .34]);
+set(ui,'Name','Acycle | Review WTC parameters, then return to Harness',...
+    'Units','normalized','Position',[.08 .24 .70 .59],'NumberTitle','off');
+setappdata(ui,'Proposal',demoParams(h));
+if q.review,set(ui,'Visible','on');drawnow;end
 end

@@ -1,12 +1,18 @@
+import {createHash} from 'node:crypto'
 import {spawn} from 'node:child_process'
 import {join} from 'node:path'
 import {attachOutputs,deliveryConfig,renderResult} from './attachments.mjs'
-export const name='acycle-wtc-demo2'
+export const name='acycle-wtc-demo3'
 export const inject=['tools','systemPrompt']
-export const prompt='You are Acycle WTC Demo 2. Always call acycle_wtc_demo for data or analysis. Default pair china_lr04 is Cheng et al. cave δ18O vs LR04. Use catalog for local inventory. For the NOAA link or a request to obtain the two records call download, then report the real source and files. If asked to show Acycle or refresh set show_workspace=true. Use prepare only if the user asks for preprocessing alone. For wavelet coherence call run directly. This tool asks the user itself if preprocessing is needed. Never pre-answer or ask twice. If stage is manual, paused or unavailable, report the situation and required filenames and END THIS TURN. When the user explicitly says they finished processing, call resume, supplying manual_files only if they specify custom filenames. For changes to a live result use restyle or export. Report retrieval truthfully: local_verified is a cache hit. Include presentation.display_markdown for successful plots, avoid causal claims, respond in the user’s language.'
-export const description='Acycle desktop and NOAA data workflow. Download the verified China record, inspect the workspace, prepare or run WTC. Preprocessing triggers a native question automatically. Never call resume unless the user finished manual work.'
+export const prompt='You are Acycle WTC Demo 3. Use acycle_wtc_demo. Default China cave vs LR04 is china_lr04. Use catalog to find, download to import NOAA, prepare for preprocessing only. This tool asks about preprocessing itself. If stage manual, paused or unavailable, explain and STOP. If user finished manual DATA preparation call resume with manual_files if supplied. For WTC call run (or resume for manual DATA). If asked to preview or show parameters BEFORE analysis, set review=true. At awaiting_review report input filenames, defaults, agent_changes and proposed settings, explain why, point to the live form, STOP and wait. Never run in the same turn as review. While reviewing, use inspect for readback only. When user says 我改好了 or asks to execute the edited parameters, use execute, NOT run/resume. This reads live controls and closes only the form after success. Report review.human_changes, final parameters and returned image links. Use restyle/export on the live result. For any question about clicked points or letters call points (include_plot=true for marked SVG). If no points, ask for clicks on the MATLAB WTC heatmap. Do not invent readouts. Read age direction, R², COI, ratio95, phase and neighborhood. Compare 23 and 41 kyr at matched ages; do not assume a transition, causality, significance or lead/lag. Distinguish pointwise threshold from field significance. Soil/cave and marine proxies are not direct measurements of orbital forcing. For LR04 note orbital tuning. Reply in user language. Preserve presentation.display_markdown.'
+export const description='Live Acycle WTC with optional parameter handoff. run review=true stages only. inspect reads edits. execute uses those edits. points reads selections and nearby cells from the current MATLAB plot.'
 export const schema={type:'object',additionalProperties:false,properties:{
- action:{type:'string',enum:['catalog','download','refresh','prepare','run','resume','restyle','export'],description:'download imports, prepare asks if needed and stops before WTC, run asks then computes, resume reads manually prepared series'},
+ action:{type:'string',enum:['catalog','download','refresh','prepare','run','resume','inspect','execute','points','clear_points','restyle','export'],description:'Use run + review=true for a parameter preview. execute after GUI edits. points to interpret user selections.'},
+ review:{type:'boolean',description:'Open editable parameter form, then STOP before calculating. Only on run/resume.'},
+ show_result:{type:'boolean',description:'Keep WTC plot visible for clicks. Default true.'},
+ include_plot:{type:'boolean',description:'For points: also attach the live marked plot.'},
+ monte_carlo:{type:'integer',minimum:30,maximum:2000},scale_step:{type:'number',minimum:0.05,maximum:0.2},
+ phase_threshold:{type:'number',minimum:0,maximum:1},padding:{type:'boolean'},
  dataset:{type:'string',enum:['china_lr04','china','lr04'],description:'china_lr04 (default): China caves vs LR04. china: China vs La04 precession. lr04: LR04 vs La04 obliquity.'},
  url:{type:'string',description:'NOAA 20450 URL from user, only for China. Omit if not provided.'},
  manual_files:{type:'array',items:{type:'string'},minItems:2,maxItems:2,description:'Only when resuming: two local basenames, cave first for china_lr04.'},
@@ -51,18 +57,19 @@ async function ask(ctx,exec,plan){
 }
 
 export async function apply(ctx,config){
- ctx.systemPrompt.section({name:'wtcdemo2:protocol',order:3200,text:prompt,interpolate:false})
+ ctx.systemPrompt.section({name:'wtcdemo3:protocol',order:3200,text:prompt,interpolate:false})
  ctx.tools.register({name:'acycle_wtc_demo',description,parameters:schema,
   output:{schema:{type:'object',additionalProperties:true},render:renderResult},
   async execute(args,exec){
    if(Object.keys(args).some(k=>!Object.hasOwn(schema.properties,k)))throw Error('Unknown option')
-   const first=await bridge(config,args,exec.signal)
+   const scoped={...args,_owner:createHash('sha256').update(String(exec.agent?.session?.id??exec.agent?.id??'local')).digest('hex')}
+   const first=await bridge(config,scoped,exec.signal)
    let value=first
    if(first.stage==='needs_choice'){
     const choice=await ask(ctx,exec,first)
     if(choice==='paused'||choice==='unavailable')return {...first,stage:choice,instruction:'未确认，已暂停。没有运行预处理或相干。如要求用人工文件，完成后发送两个文件名。'}
     exec.signal.throwIfAborted()
-    value=await bridge(config,{...args,_choice:choice},exec.signal)
+    value=await bridge(config,{...scoped,_choice:choice},exec.signal)
     if(first.noaa)(value.preparation||value).noaa=first.noaa
    }
    if(!value.artifacts)return value
