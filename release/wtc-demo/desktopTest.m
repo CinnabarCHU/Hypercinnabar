@@ -30,19 +30,30 @@ while ~isfile(fullfile(state,'client.done')) && toc(elapsed)<1000
         assert(d.params.monte_carlo==500 && d.params.min_period==8 && d.params.phase_threshold==.65);
         ax=findall(f,'Tag','AcycleWTCGrid');assert(isscalar(ax));
         xx=[355 400 400 440];yy=[23 23 41 41];
-        figure(f);drawnow;pause(.4);
+        % The Xvfb display has no window manager. Explicitly raise the plot
+        % and calibrate canvas coordinates against MATLAB, not the X11 frame.
+        other=d.cache.figxwt;set(other,'Visible','off');
+        set(f,'Visible','off','Units','pixels','Position',[100 80 1400 820]);
+        figure(f);set(f,'Visible','on','WindowButtonMotionFcn',@(src,evt)[]);drawnow;pause(.6);
         try
-            rob=java.awt.Robot();fp=getpixelposition(f);ap=getpixelposition(ax,true);
+            rob=java.awt.Robot();fp=f.Position;ap=getpixelposition(ax,true);
             s=get(groot,'ScreenSize');
+            fprintf('Canvas: %s %s %s %s\n',mat2str(fp),mat2str(ap),mat2str(s),ax.YDir);
+            sx=ap(3)/diff(ax.XLim);sy=ap(4)/diff(ax.YLim);
+            if strcmp(ax.YDir,'normal'),sy=-sy;end
+            xc=round(fp(1)+ap(1)+ap(3)/2-2);yc=round(s(4)-fp(2)-ap(2)-ap(4)/2+2);
+            rob.mouseMove(xc,yc);pause(.4);drawnow;
+            c=ax.CurrentPoint;fprintf('Center in WTC: %.3f %.3f | hit: %s\n',c(1,1),c(1,2),class(hittest(f)));
             for k=1:numel(xx)
-                x=fp(1)+ap(1)+(xx(k)-ax.XLim(1))/diff(ax.XLim)*ap(3)-2;
-                y=s(4)-(fp(2)+ap(2)+(ax.YLim(2)-log2(yy(k)))/diff(ax.YLim)*ap(4)-2);
+                x=xc+sx*(xx(k)-c(1,1));y=yc+sy*(log2(yy(k))-c(1,2));
                 rob.mouseMove(round(x),round(y));pause(.15);drawnow;
                 rob.mousePress(1024);pause(.1);rob.mouseRelease(1024);pause(.25);drawnow;
+                u=ax.CurrentPoint;fprintf('Click %d: %.3f %.3f | hit: %s | selected: %d\n',k,u(1,1),2^u(1,2),class(hittest(f)),size(getappdata(f,'PickedWTC'),1));
             end
         catch err
-            disp(err.identifier)
+            disp(err.identifier);disp(err.message)
         end
+        set(f,'WindowButtonMotionFcn',[]);
         pts=getappdata(f,'PickedWTC');ok=size(pts,1)==4;
         if ok
             observed=d.cache.t(pts(:,1));actual=d.cache.period(pts(:,2));ok=all(abs(observed(:)-xx(:))<=2)&&all(abs(actual(:)-yy(:))<=1.1);

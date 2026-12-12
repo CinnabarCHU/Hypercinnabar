@@ -53,6 +53,10 @@ jobs:
         with:
           startup-options: -display :93
           command: addpath(fullfile(pwd,'release','wtc-demo')); desktopTest
+      - name: Follow-up selection and interpretation on public numeric results
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 || secrets.DEEPSEEK_API_KEY }}
+        run: python -I release/wtc-demo/followup.py
       - name: Client log
         if: always()
         run: |
