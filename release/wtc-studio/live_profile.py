@@ -1,0 +1,34 @@
+from prepare import root,here,take
+from pathlib import Path
+import json,os,sys,shutil,subprocess as sp
+name='dsh-acycle-wtc-live'
+dsh=root/'harness/node_modules/.bin/dsh'
+home=root/'home'
+workspace=take/'workspace'
+def install():
+    env={**os.environ,'DSH_HOME':str(home)}
+    sp.run([str(dsh),'web','--help'],env=env,check=True,stdout=sp.DEVNULL,timeout=100)
+    profile=home/'profiles/web'
+    pkg=profile/'node_modules'/name
+    pkg.mkdir(exist_ok=True,parents=True)
+    src={'name':name,'version':'0.7.2-studio.2','license':'GPL-3.0-or-later','type':'module',
+        'main':'panel-host.mjs','exports':{'.':'./panel-host.mjs','./client':'./client.js','./session':'./index.mjs','./package.json':'./package.json'},
+        'engines':{'node':'>=24.9.0','dsh':'0.2.2-rc.5'},
+        'dsh':{'client':{'platform':'web','inject':['@deepseek-ai/dsh-api-remotes','@deepseek-ai/dsh-api-session-controller','@deepseek-ai/dsh-client-ui-conversation']},'bundle':{'patch':'./cordis.patch.yml'}}}
+    native={'id':'wtclive2-native','name':name+'/session','config':{
+        'python':sys.executable,'demoRoot':str(root),'workspace':str(workspace)}}
+    preset={'id':'preset-wtclive2','name':'@deepseek-ai/dsh-agent-preset','config':{
+        'id':'acycle-wtc-live','name':'Acycle WTC LIVE','order':0,
+        'description':'中国石笋 × LR04 · 连续小波相干分析',
+        'plugins':[native,{'id':'wtclive2-present','name':'@deepseek-ai/dsh-tool-present'}]}}
+    (pkg/'package.json').write_text(json.dumps(src))
+    (pkg/'cordis.patch.yml').write_text(json.dumps([{'insert':[{'id':'wtclive2-ui','name':name},preset]}],ensure_ascii=False))
+    for n in ['index.mjs','panel-host.mjs','transport.mjs','client.js','attachments.mjs']:
+        shutil.copyfile(here/n,pkg/n)
+    p=profile/'package.json'
+    config=json.loads(p.read_text())
+    config['dependencies'][name]=src['version']
+    bundles=config['dsh']['profile']['bundles']
+    if name not in bundles:bundles.append(name)
+    p.write_text(json.dumps(config))
+if __name__=='__main__':install()

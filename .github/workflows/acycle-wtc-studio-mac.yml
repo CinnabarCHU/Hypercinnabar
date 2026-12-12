@@ -30,6 +30,8 @@ jobs:
           /usr/sbin/screencapture -x -D 1 "$RUNNER_TEMP/probe.png"
           sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/probe.png"
           python -m pip install -q imageio-ffmpeg==0.6.0
+      - name: Verify recording, stop, and playback at 720p before model usage
+        run: python "$CI_DIR/screen.py"
       - name: Prepare exact public Acycle and isotope inputs
         run: python "$CI_DIR/prepare.py"
       - uses: actions/setup-java@v4
@@ -40,9 +42,27 @@ jobs:
         with:
           release: R2024a
           products: Signal_Processing_Toolbox Statistics_and_Machine_Learning_Toolbox Image_Processing_Toolbox Curve_Fitting_Toolbox
-      - name: Start the recording controller
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the official Harness runtime and only the WTC preset
         run: |
-          python -u "$CI_DIR/screen.py" > "$RUNNER_TEMP/controller.log" 2>&1 &
+          test -x '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+          python -m pip install -q playwright==1.56.0
+          mkdir -p "$STUDIO/harness"
+          npm install --prefix "$STUDIO/harness" --save-exact --no-fund --no-audit --ignore-scripts @deepseek-ai/dsh@0.2.2-rc.5
+          python "$CI_DIR/live_profile.py"
+          defaults write com.google.Chrome AppleLanguages -array zh-Hans en
+          defaults write com.apple.dock autohide -bool true
+          killall Dock || true
+          /usr/sbin/screencapture -x -D 1 "$RUNNER_TEMP/preflight.png"
+          sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/preflight.png"
+      - name: Start the four-turn recording controller
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 || secrets.DEEPSEEK_API_KEY }}
+        run: |
+          test -n "$DEEPSEEK_API_KEY"
+          python -u "$CI_DIR/live.py" > "$RUNNER_TEMP/controller.log" 2>&1 &
       - name: Show Acycle on the actual macOS desktop
         uses: matlab-actions/run-command@v2
         with:
@@ -50,12 +70,13 @@ jobs:
       - name: Encode small silent preview
         if: always()
         run: |
-          tail -c 1500 "$RUNNER_TEMP/controller.log" || true
+          tail -c 1800 "$RUNNER_TEMP/controller.log" || true
+          if test -e "$STUDIO/encoder.log";then tail -c 650 "$STUDIO/encoder.log";fi
           bash "$CI_DIR/convert.sh"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-calibration
-          path: ${{ runner.temp }}/Output/Preview.mp4
+          name: mac-WTC-review
+          path: ${{ runner.temp }}/Output/
           retention-days: 1
           if-no-files-found: warn

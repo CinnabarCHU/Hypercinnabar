@@ -1,0 +1,170 @@
+"""Run the official DSH Web client in a dedicated macOS app window.
+All requests, drafts and tool results use the real four-turn Studio preset.
+"""
+import os,re,sys,subprocess as sp,json,time,shutil,signal,contextlib
+from pathlib import Path
+from urllib.parse import urlparse
+from prepare import root,take,here,state
+from live_profile import home,dsh,workspace
+from screen import waitfor,start,stop,out
+from playwright.sync_api import sync_playwright
+now=lambda:int(time.time()*1000)
+read=lambda path:json.loads(path.read_text())
+def write(path,data):
+    t=path.with_suffix('.tmp')
+    t.write_text(json.dumps(data,ensure_ascii=False))
+    t.replace(path)
+def log(text):
+    print(time.strftime('%H:%M:%S'),text,flush=True)
+def initialize(page):
+    page.set_default_timeout(12500)
+    wait=page.wait_for_timeout
+    button=lambda pattern:page.get_by_role('button',name=re.compile('^('+pattern+')$',re.I)).last
+    add=button("Add workspace|添加工作区|新增工作區|添加工作區")
+    add.wait_for(state='visible',timeout=60000)
+    wait(1800)
+    accept=button('Continue|继续|繼續')
+    if accept.is_visible():
+        accept.click()
+        wait(1400)
+    if page.get_by_text(re.compile('^(添加 API Key|Add API key|登录|Sign in)$',re.I)).first.is_visible():
+        raise RuntimeError('DeepSeek authentication was not ready')
+    log('Opening fresh workspace')
+    add.click()
+    button('编辑路径|Edit path|編輯路徑').click()
+    field=page.locator('input[aria-label="编辑路径"],input[aria-label="Edit path" i],input[aria-label="編輯路徑"]').last
+    field.fill(str(workspace)+'/')
+    field.press('Enter')
+    wait(1100)
+    button('打开|Open|打開').click()
+    wait(1500)
+    preset=page.locator('button[title*="预设"],button[title*="agent preset" i],button[title*="預設"]').last
+    if not preset.count():
+        preset=page.get_by_text(re.compile('^(标准模式|Standard mode|標準模式)$',re.I)).last
+    preset.click()
+    page.get_by_text('Acycle WTC LIVE',exact=True).last.click()
+    wait(1200)
+    page.locator('[data-composer-seat] [contenteditable=true]').first.wait_for()
+    page.bring_to_front()
+    for _ in range(45):
+        for f in (root/'state/listeners').glob('*.json'):
+            rec=read(f)
+            if rec.get('empty') and 0<=now()-rec.get('ui',0)<2200:
+                log('LIVE composer ready')
+                return rec['id']
+        wait(400)
+    raise RuntimeError('No visible LIVE editor')
+def activate(which,chrome,matlab,page):
+    sp.run(['/usr/bin/osascript','-l','JavaScript',str(here/'front.js'),which,str(chrome.pid),str(matlab)],timeout=5,stdout=sp.DEVNULL,stderr=sp.DEVNULL,check=True)
+    if which=='chat':
+        page.bring_to_front()
+        page.wait_for_function("document.visibilityState==='visible' && document.hasFocus()",timeout=4200)
+    page.wait_for_timeout(260)
+def film(page,chrome,matlab,sid):
+    recorder=start()
+    ts=time.monotonic()
+    events=[]
+    def event(msg):
+        t=round(time.monotonic()-ts,2)
+        events.append([t,msg]);log(str(t)+' '+msg)
+    try:
+        page.wait_for_timeout(1700)
+        if recorder.poll()!=None:raise RuntimeError('Screen recorder stopped early')
+        waitfor(root/'capture.mp4',8)
+        t=now()
+        write(root/'state/start.json',dict(id=sid,name=take.name,issued=t,deadline=t+20000,expires=t+900000))
+        last=None;focus=None
+        while time.monotonic()-ts<905:
+            if recorder.poll()!=None:raise RuntimeError('Screen recorder ended before the take')
+            if (state/'focus.json').exists():
+                cmd=read(state/'focus.json')
+                if cmd['token']!=focus:
+                    activate(cmd['target'],chrome,matlab,page)
+                    focus=cmd['token']
+                    event('Foreground '+cmd['target'])
+                    write(state/'focused.json',cmd)
+            if (state/'progress.json').exists():
+                s=read(state/'progress.json')
+                if s['time']!=last:
+                    last=s['time']
+                    event('Step '+str(s['index']+1)+' '+s['stage'])
+                if s['stage']=='done':break
+                if s['stage']=='failed':
+                    detail=s['detail']
+                    if 'http' not in detail and 'sk-' not in detail:log(detail[:120])
+                    raise RuntimeError('Studio stopped')
+            if time.monotonic()-ts>24 and not (state/'claimed').exists():raise RuntimeError('Session did not claim the take')
+            page.wait_for_timeout(130)
+        else:raise RuntimeError('Take timeout')
+    finally:
+        stop(recorder)
+        write(out/'Timing.json',events)
+    for base in ['01_WTC','02_ABCD','03_Turbo']:
+        src=take/'Results'/(base+'.json')
+        obj=read(src)
+        assert obj.get('analysis_id')
+        if base!='01_WTC':
+            assert len(obj['points'])==4
+    assert (take/'steps.log').read_text().count('Completed turn ')==4
+    shutil.copyfile(take/'Results/03_Turbo.csv',out/'Points.csv')
+    shutil.copyfile(take/'Results/03_Turbo.png',out/'WTC.png')
+    tips=next((s.split('为 ')[-1] for s in (take/'steps.log').read_text().splitlines() if '现场读数显示方式' in s),'')
+    print('WTC tip types',tips,'NOAA',read(take/'source.json')['retrieval'],flush=True)
+    write(out/'Verified.json',dict(turns=4,tip_modes=tips,source=read(take/'source.json')['retrieval']))
+def run():
+    key=os.environ.pop('DEEPSEEK_API_KEY','')
+    assert key, 'No configured DeepSeek test key'
+    waitfor(state/'desktop.json',370)
+    matlab=read(state/'desktop.json')['pid']
+    log('MATLAB ready')
+    app='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    browserDir=root/'isolated'
+    logfile=root/'server.log'
+    chrome=None
+    env={k:v for k,v in os.environ.items() if k in ['PATH','HOME','LANG','SHELL','TMPDIR','USER','LOGNAME','LC_ALL']}
+    with logfile.open('wb') as logf:
+        server=sp.Popen([str(dsh),'web','--no-open','--port','0','--host','127.0.0.1'],cwd=workspace,
+            env={**env,'DEEPSEEK_API_KEY':key,'DSH_HOME':str(home),'NO_COLOR':'1'},stdout=logf,stderr=sp.STDOUT,start_new_session=True)
+    del key
+    try:
+        for _ in range(240):
+            m=re.search(r'dsh web: (http://127\.0\.0\.1:\d+\S*)',logfile.read_text(errors='ignore'))
+            if m:break
+            if server.poll() is not None:raise RuntimeError('DSH closed before serving UI')
+            time.sleep(.4)
+        else:raise RuntimeError('DSH boot timeout')
+        url=m[1];assert urlparse(url).hostname=='127.0.0.1'
+        log('Official DeepSeek Harness Web server running')
+        chrome=sp.Popen([app,'--no-first-run','--no-default-browser-check','--disable-sync','--disable-background-networking',
+            '--use-mock-keychain','--disable-search-engine-choice-screen','--lang=zh-CN','--disable-session-crashed-bubble',
+            '--window-size=1870,997','--window-position=22,33','--remote-debugging-port=0',
+            '--user-data-dir='+str(browserDir),'--app='+url],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+        waitfor(browserDir/'DevToolsActivePort',45)
+        port=int((browserDir/'DevToolsActivePort').read_text().splitlines()[0])
+        with sync_playwright() as p:
+            b=p.chromium.connect_over_cdp('http://127.0.0.1:'+str(port))
+            for _ in range(65):
+                page=next((pg for c in b.contexts for pg in c.pages if pg.url.startswith('http://127.0.0.1:')),None)
+                if page:break
+                time.sleep(.4)
+            if not page:raise RuntimeError('No visible browser app window')
+            activate('chat',chrome,matlab,page)
+            sid=initialize(page)
+            page.mouse.move(15,64)
+            log('Browser area '+str(page.evaluate('[innerWidth,innerHeight,devicePixelRatio]')))
+            film(page,chrome,matlab,sid)
+    finally:
+        if chrome and chrome.poll() is None:chrome.terminate()
+        if server.poll() is None:os.killpg(server.pid,signal.SIGTERM)
+if __name__=='__main__':
+    try:
+        run()
+        (state/'passed').touch()
+    except BaseException as e:
+        (state/'STOP').touch()
+        import traceback
+        last=traceback.extract_tb(e.__traceback__)
+        log('Stopped '+type(e).__name__+' at '+','.join(str(f.lineno) for f in last if f.filename==__file__))
+        if type(e)==RuntimeError:log(str(e)[:120])
+        sys.exit(1)
+    finally:(state/'finished').touch()

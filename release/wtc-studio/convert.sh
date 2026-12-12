@@ -1,5 +1,5 @@
 set -eu
+ffmpeg=$(python -c "import os,json; print(json.load(open(os.environ['STUDIO']+'/capture.json'))['bin'])")
+test -s "$STUDIO/capture.mp4"
 mkdir -p "$OUT"
-ffmpeg=$(python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')
-test -s "$STUDIO/take.mov"
-"$ffmpeg" -hide_banner -loglevel info -i "$STUDIO/take.mov" -filter:v "fps=15,scale=1280:-2:flags=lanczos" -an -pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 23 -movflags +faststart "$OUT/Preview.mp4"
+"$ffmpeg" -hide_banner -nostats -y -i "$STUDIO/capture.mp4" -map 0:v -c:v copy -movflags +faststart "$OUT/Preview.mp4"

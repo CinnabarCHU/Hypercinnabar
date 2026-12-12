@@ -1,5 +1,6 @@
+"""Capture only the public study on this fresh runner. No microphone or webcam input."""
 from pathlib import Path
-import os,sys,subprocess as sp,time,signal,json,runpy,traceback
+import json, os, subprocess as sp, time, re, shutil, signal
 from prepare import take, state, here, root
 out=Path(os.environ['OUT'])
 out.mkdir(parents=True,exist_ok=True)
@@ -8,29 +9,49 @@ def waitfor(path,seconds):
         if path.is_file():return
         time.sleep(.25)
     raise TimeoutError(path.name)
-def check(d):
-    if (d/'state/STOP').exists():raise RuntimeError('stopped')
+def settings():
+    return json.loads((root/'capture.json').read_text())
 def start():
-    return sp.Popen(['/usr/sbin/screencapture','-x','-D','1','-V','1020',str(root/'take.mov')],stdin=sp.DEVNULL,start_new_session=True)
+    cfg=settings()
+    cmd=[cfg['bin'],'-nostats','-hide_banner','-y','-f','avfoundation','-framerate','25',
+         '-capture_cursor','0','-i',str(cfg['display'])+':none','-an',
+         '-vf','fps=15,scale=1280:-2:flags=lanczos','-pix_fmt','yuv420p',
+         '-c:v','libx264','-preset','veryfast','-crf','22','-g','45',
+         '-movflags','+frag_keyframe+empty_moov+default_base_moof',str(root/'capture.mp4')]
+    with (root/'encoder.log').open('wb') as log:
+        return sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=log,start_new_session=True)
 def stop(p):
-    if p.poll() is None:p.send_signal(signal.SIGINT)
-    p.wait(timeout=28)
-    if not (root/'take.mov').is_file():raise RuntimeError('recording failed')
-def sample():
-    waitfor(state/'desktop.json',320)
-    time.sleep(2)
+    if p.poll() is None:
+        try:
+            p.stdin.write(b'q\n');p.stdin.flush()
+        except BrokenPipeError:pass
+    try:p.wait(timeout=10)
+    except sp.TimeoutExpired:
+        p.send_signal(signal.SIGTERM)
+        p.wait(timeout=12)
+    if p.returncode or not (root/'capture.mp4').is_file():
+        print((root/'encoder.log').read_text(errors='ignore')[-800:])
+        raise RuntimeError('Video encoding failed')
+def probe():
+    import imageio_ffmpeg
+    root.mkdir(exist_ok=True)
+    ff=imageio_ffmpeg.get_ffmpeg_exe()
+    def screen(ff):
+        r=sp.run([ff,'-hide_banner','-f','avfoundation','-list_devices','true','-i',''],capture_output=True,text=True,timeout=14)
+        return re.search(r'\[(\d+)\]\s+Capture screen 0',r.stderr)
+    m=screen(ff)
+    if not m or 'libx264' not in sp.check_output([ff,'-hide_banner','-encoders'],text=True):
+        env=dict(os.environ,HOMEBREW_NO_AUTO_UPDATE='1')
+        if not shutil.which('ffmpeg'):sp.run(['brew','install','ffmpeg'],env=env,check=True,timeout=240)
+        ff=shutil.which('ffmpeg');m=screen(ff)
+    assert m,'Main screen not found in AVFoundation'
+    (root/'capture.json').write_text(json.dumps(dict(bin=ff,display=m[1])))
     p=start()
-    try:
-        time.sleep(2)
-        runpy.run_path(str(here/'preview.py'))['preview'](take,dict(python=sys.executable),check)
-        time.sleep(3)
-    finally:stop(p)
-def execute(action):
-    try:
-        action()
-        (state/'passed').touch()
-    except Exception as e:
-        print('Recording interrupted:',str(e)[:280],flush=True)
-        raise
-    finally:(state/'finished').touch()
-if __name__=='__main__':execute(sample)
+    time.sleep(5)
+    stop(p)
+    check=sp.run([ff,'-hide_banner','-i',str(root/'capture.mp4'),'-frames:v','4','-f','null','-'],capture_output=True,text=True,check=True)
+    log=(root/'encoder.log').read_text(errors='ignore')
+    print(log[-1800:]);print(check.stderr[-1100:])
+    assert '1920x1080' in log and '1280x720' in check.stderr and 'Video:' in check.stderr
+    (root/'capture.mp4').unlink()
+if __name__=='__main__':probe()
