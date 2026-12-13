@@ -36,6 +36,8 @@ jobs:
           /usr/sbin/screencapture -x -D 1 "$RUNNER_TEMP/probe.png"
           sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/probe.png"
           python -m pip install -q imageio-ffmpeg==0.6.0 matplotlib==3.10.8
+          # Build the font cache before capture. Inputs are read only on request.
+          python -I -c 'from matplotlib.backends.backend_agg import FigureCanvasAgg; from matplotlib.font_manager import findfont; findfont("DejaVu Sans")'
       - name: Check native capture and decoding before model usage
         run: python "$CI_DIR/screen.py"
       - name: Prepare exact public Acycle and isotope inputs
