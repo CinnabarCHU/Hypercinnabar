@@ -1,11 +1,11 @@
 """Run the official DSH Web client in a dedicated macOS app window.
 All requests, drafts and tool results use the real four-turn Studio preset.
 """
-import os,re,sys,subprocess as sp,json,time,shutil,signal,contextlib
+import hashlib,os,re,sys,subprocess as sp,json,time,shutil,signal,contextlib
 from pathlib import Path
 from urllib.parse import urlparse
 from prepare import root,take,here,state
-from live_profile import home,dsh,workspace
+from live_profile import home,dsh,workspace,small,body_px
 from screen import waitfor,start,stop,out
 from playwright.sync_api import sync_playwright
 now=lambda:int(time.time()*1000)
@@ -16,12 +16,26 @@ def write(path,data):
     t.replace(path)
 def log(text):
     print(time.strftime('%H:%M:%S'),text,flush=True)
+def btn(page,pattern):
+    return page.get_by_role('button',name=re.compile('^('+pattern+')$',re.I)).last
+def sidebar(page):
+    show=btn(page,'打开侧边栏|Open sidebar|Show sidebar|打開側邊欄')
+    if show.is_visible():
+        show.click()
+        page.wait_for_timeout(750)
+def new_in(page,name):
+    row=page.locator('[data-row-key^="workspace:"]').filter(has_text=re.compile(name,re.I)).first
+    row.hover()
+    page.wait_for_timeout(300)
+    return row.locator('button[aria-label*="新建会话"],button[aria-label*="new session" i],button[aria-label*="新增對話"]').last
+def selected(page):
+    return page.locator('[data-conversation-session]:visible').first.get_attribute('data-conversation-session')
 def initialize(page):
     page.set_default_timeout(12500)
     wait=page.wait_for_timeout
     button=lambda pattern:page.get_by_role('button',name=re.compile('^('+pattern+')$',re.I)).last
     add=button("Add workspace|添加工作区|新增工作區|添加工作區")
-    add.wait_for(state='visible',timeout=60000)
+    page.locator('button[aria-label]').first.wait_for(state='attached',timeout=60000)
     wait(1800)
     accept=button('Continue|继续|繼續')
     if accept.is_visible():
@@ -29,6 +43,8 @@ def initialize(page):
         wait(1400)
     if page.get_by_text(re.compile('^(添加 API Key|Add API key|登录|Sign in)$',re.I)).first.is_visible():
         raise RuntimeError('DeepSeek authentication was not ready')
+    sidebar(page)
+    add.wait_for(state='visible',timeout=40000)
     log('Opening fresh workspace')
     add.click()
     button('编辑路径|Edit path|編輯路徑').click()
@@ -38,18 +54,45 @@ def initialize(page):
     wait(1100)
     button('打开|Open|打開').click()
     wait(1500)
+    sidebar(page)
+    new_in(page,'默认工作区|Default workspace|預設工作區').click()
+    wait(950)
+    sidebar(page)
+    page.mouse.move(14,60)
+    sz=page.evaluate("getComputedStyle(document.body).getPropertyValue('--dsh-content-font-size').trim()")
+    log('Harness content font '+sz)
+    if sz!=str(body_px)+'px':raise RuntimeError('Harness font size did not apply')
+    return selected(page)
+def begin_session(page,old,event):
+    wait=page.wait_for_timeout
+    plus=new_in(page,'^workspace')
+    plus.hover()
+    wait(800)
+    event('New session')
+    plus.click(delay=220)
+    wait(1350)
+    if not selected(page) or selected(page)==old:raise RuntimeError('Wrong workspace selected')
     preset=page.locator('button[title*="预设"],button[title*="agent preset" i],button[title*="預設"]').last
     if not preset.count():
         preset=page.get_by_text(re.compile('^(标准模式|Standard mode|標準模式)$',re.I)).last
-    preset.click()
+    event('Preset')
+    preset.click(delay=190)
+    wait(850)
     page.get_by_text('Acycle WTC LIVE',exact=True).last.click()
     wait(1200)
     page.locator('[data-composer-seat] [contenteditable=true]').first.wait_for()
+    collapse=btn(page,'收起侧边栏|Close sidebar|Hide sidebar|Collapse sidebar|收起側邊欄')
+    if collapse.is_visible():
+        event('Collapse sidebar')
+        collapse.click(delay=180)
+        wait(850)
+    page.mouse.move(14,60)
     page.bring_to_front()
+    target=hashlib.sha256(selected(page).encode()).hexdigest()
     for _ in range(45):
         for f in (root/'state/listeners').glob('*.json'):
             rec=read(f)
-            if rec.get('empty') and 0<=now()-rec.get('ui',0)<2200:
+            if rec['id']==target and rec.get('empty') and 0<=now()-rec.get('ui',0)<2200:
                 log('LIVE composer ready')
                 return rec['id']
         wait(400)
@@ -80,6 +123,8 @@ def film(page,chrome,matlab,sid):
         page.wait_for_timeout(1700)
         if recorder.poll()!=None:raise RuntimeError('Screen recorder stopped early')
         waitfor(root/'capture.mp4',8)
+        sid=begin_session(page,sid,event)
+        claim_start=time.monotonic()
         t=now()
         write(root/'state/start.json',dict(id=sid,name=take.name,issued=t,deadline=t+20000,expires=t+900000))
         last=None;focus=None
@@ -102,7 +147,7 @@ def film(page,chrome,matlab,sid):
                     detail=s['detail']
                     if 'http' not in detail and 'sk-' not in detail:log(detail[:120])
                     raise RuntimeError('Studio stopped')
-            if time.monotonic()-ts>24 and not (state/'claimed').exists():raise RuntimeError('Session did not claim the take')
+            if time.monotonic()-claim_start>24 and not (state/'claimed').exists():raise RuntimeError('Session did not claim the take')
             page.wait_for_timeout(130)
         else:raise RuntimeError('Take timeout')
     finally:
@@ -119,7 +164,7 @@ def film(page,chrome,matlab,sid):
     shutil.copyfile(take/'Results/03_Turbo.png',out/'WTC.png')
     tips=next((s.split('为 ')[-1] for s in (take/'steps.log').read_text().splitlines() if '现场读数显示方式' in s),'')
     print('WTC tip types',tips,'NOAA',read(take/'source.json')['retrieval'],flush=True)
-    write(out/'Verified.json',dict(turns=4,keep_harness_visible=True,tip_modes=tips,source=read(take/'source.json')['retrieval']))
+    write(out/'Verified.json',dict(turns=4,body_px=body_px,changed_session=True,keep_harness_visible=True,tip_modes=tips,source=read(take/'source.json')['retrieval']))
 def run():
     key=os.environ.pop('DEEPSEEK_API_KEY','')
     assert key, 'No configured DeepSeek test key'
@@ -149,7 +194,8 @@ def run():
             'translate_blocked_languages':['en','zh','zh-CN'],'intl':{'accept_languages':'zh-CN,zh,en'}})
         chrome=sp.Popen([app,'--no-first-run','--no-default-browser-check','--disable-sync','--disable-background-networking',
             '--use-mock-keychain','--disable-search-engine-choice-screen','--lang=zh-CN','--disable-session-crashed-bubble',
-            '--disable-features=Translate,TranslateUI','--window-size=1904,1032','--window-position=8,32','--remote-debugging-port=0',
+            '--disable-features=Translate,TranslateUI','--window-size='+('780,680' if small else '1170,1032'),
+            '--window-position='+('6,30' if small else '8,32'),'--remote-debugging-port=0',
             '--user-data-dir='+str(browserDir),'--app='+url],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
         waitfor(browserDir/'DevToolsActivePort',45)
         port=int((browserDir/'DevToolsActivePort').read_text().splitlines()[0])
@@ -163,7 +209,8 @@ def run():
             activate('chat',chrome,matlab,page)
             sid=initialize(page)
             page.mouse.move(15,64)
-            log('Browser area '+str(page.evaluate('[innerWidth,innerHeight,devicePixelRatio]')))
+            page.wait_for_timeout(800)
+            log('Browser area '+str(page.evaluate('[screenX,screenY,outerWidth,outerHeight,innerWidth,innerHeight,devicePixelRatio]')))
             film(page,chrome,matlab,sid)
     finally:
         if chrome and chrome.poll() is None:chrome.terminate()

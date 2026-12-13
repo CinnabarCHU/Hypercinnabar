@@ -42,6 +42,7 @@ switch q.action
         assert(d.params.monte_carlo==500 && d.params.min_period==8 && ...
             d.params.phase_threshold==.65 && numel(d.cache.t)==641,'Unexpected result.');
         setappdata(main,'WTCOriginalMatrix',d.cache.Rsq);
+        setappdata(main,'XWTOriginalMatrix',d.cache.Wxy);
         showResult(d);
         waitFor(2.8);
         result=struct('manual_callback',true,'job',q.job);
@@ -86,6 +87,8 @@ switch q.action
             d.params.min_period==10 && d.params.max_period==100 && ~d.params.arrows && ...
             strcmp(d.params.palette,'turbo') && ...
             isequaln(d.cache.Rsq,getappdata(main,'WTCOriginalMatrix')) && ...
+            isequaln(d.cache.Wxy,getappdata(main,'XWTOriginalMatrix')) && ...
+            numel(findall(d.cache.figwave,'Tag','PickedXWT'))==8 && ...
             numel(findall(d.cache.figwave,'Tag','PickedWTC'))==8,...
             'Redraw did not preserve the original matrix and all four marks.');
         showResult(d);
@@ -102,12 +105,7 @@ end
             'The selected WTC result has changed.');
     end
     function showResult(data)
-        % Keep the two real Acycle windows visible without depending on pixel coordinates.
-        if isgraphics(data.cache.figxwt)
-            set(data.cache.figxwt,'Units','normalized','Position',[.044 .155 .305 .506]);
-            figure(data.cache.figxwt);
-        end
-        set(data.cache.figwave,'Units','normalized','Position',[.364 .155 .607 .674]);
+        % The aligned panels share one figure in the Acycle column.
         figure(data.cache.figwave); drawnow;
     end
     function waitFor(seconds)

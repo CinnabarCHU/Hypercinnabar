@@ -1,6 +1,8 @@
 from prepare import root,here,take
 from pathlib import Path
 import json,os,sys,shutil,subprocess as sp
+small=os.getenv('STUDIO_WIDTH')=='1280'
+body_px=16 if small else 21
 name='dsh-acycle-wtc-live'
 dsh=root/'harness/node_modules/.bin/dsh'
 home=root/'home'
@@ -28,6 +30,7 @@ def install():
     # Use the official in-app directory picker on all operating systems.
     # A native macOS folder sheet cannot be operated by a web controller.
     (profile/'cordis.patch.yml').write_text(json.dumps([
+        {'id':'ui-theme','config':{'fontSize':body_px}},
         {'id':'directory-picker','disabled':True},
         {'id':'workspace-controller','config':{'documentsDirectory':str(root)}},
         {'insert':[

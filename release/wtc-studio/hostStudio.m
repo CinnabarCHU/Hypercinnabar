@@ -6,10 +6,11 @@ main=start_acycle;
 fprintf('Screen geometry in MATLAB\n')
 unit=get(groot,'Units');set(groot,'Units','pixels');disp(get(groot,'ScreenSize'));set(groot,'Units',unit);
 % Use only the actual Acycle figures in the batch MATLAB process.
-set(main,'Units','normalized','Position',[.509 .175 .445 .63]);
+[box,small]=studioColumn();
+set(main,'Units','pixels','OuterPosition',box);
 ctx=acgui.state(main);
-set(ctx.listbox_acmain,'FontSize',14);
-set(ctx.edit_acfigmain_dir,'FontSize',12);
+set(ctx.listbox_acmain,'FontUnits','points','FontSize',17-3*small);
+set(ctx.edit_acfigmain_dir,'FontUnits','points','FontSize',13-2*small);
 drawnow;
 last='';
 request=fullfile(state,'focus.json');
@@ -39,7 +40,6 @@ function stageFigures(main,show)
 pending=getappdata(main,'PendingWTC');
 data=getappdata(main,'ActiveWTC');
 if ~isempty(data) && isgraphics(data.cache.figwave)
-    studioFloat(data.cache.figxwt,show);
     studioFloat(data.cache.figwave,show);
 elseif ~isempty(pending) && isgraphics(pending.ui)
     if show,figure(main);drawnow;end
@@ -53,6 +53,14 @@ end
 function reportBoth(d)
 % Compare precisely the same four cells. No recomputing transforms or reading pixels.
 h=d.cache;
+x=findall(h.figwave,'Type','axes','Tag','AcycleXWTGrid');
+w=findall(h.figwave,'Type','axes','Tag','AcycleWTCGrid');
+assert(isscalar(x)&&isscalar(w)&&isequal(x.XLim,w.XLim)&&isequal(x.YLim,w.YLim));
+assert(max(abs(x.Position([1 3])-w.Position([1 3])))<.001);
+assert(numel(findall(x,'Tag','PickedXWT'))==8);
+assert(isequaln(get(findall(x,'Type','image'),'CData'),log2(abs(h.Wxy/(h.sigmax*h.sigmay)))));
+assert(isequaln(get(findall(w,'Type','image'),'CData'),h.Rsq));
+disp('Aligned XWT and WTC in one figure, both matrices and mirrored marks verified.')
 marks=getappdata(h.figwave,'PickedWTC');
 rows=cell(1,size(marks,1));
 for n=1:size(marks,1)

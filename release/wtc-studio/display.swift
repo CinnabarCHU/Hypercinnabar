@@ -13,9 +13,10 @@ func report(_ note:String){
 print("Capture permission:", CGPreflightScreenCaptureAccess())
 report("Initial:")
 print("Supported modes (logical @ pixels):",Set(modes.map(label)).sorted().joined(separator:" | "))
-let wish = [(2560,1440),(2304,1296),(2048,1152),(1920,1080),(1920,1200),(1680,1050),(1600,900)]
+let target = ProcessInfo.processInfo.environment["STUDIO_WIDTH"] == "1280" ? 1280 : 1920
+let wish = [(target,target * 9 / 16)]
 for (w,h) in wish {
-    let choices=modes.filter{$0.pixelWidth==w && $0.pixelHeight==h && $0.width>=1280 && $0.height>=720}
+    let choices=modes.filter{$0.pixelWidth==w && $0.pixelHeight==h && $0.width==w && $0.height==h}
     guard let m=choices.max(by:{$0.width<$1.width}) else { continue }
     if let initial=CGDisplayCopyDisplayMode(d), label(initial)==label(m){break}
     let err = CGDisplaySetDisplayMode(d,m,nil)

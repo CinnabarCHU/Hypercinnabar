@@ -8,9 +8,15 @@ permissions:
 jobs:
   studio:
     if: github.repository == 'CinnabarCHU/Hypercinnabar' && github.ref == 'refs/heads/test/wtc-mac-screen-20261213'
+    name: Studio ${{ matrix.width }}
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [1280, 1920]
     runs-on: macos-15
     timeout-minutes: 32
     env:
+      STUDIO_WIDTH: ${{ matrix.width }}
       CI_DIR: release/wtc-studio
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +36,7 @@ jobs:
           /usr/sbin/screencapture -x -D 1 "$RUNNER_TEMP/probe.png"
           sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/probe.png"
           python -m pip install -q imageio-ffmpeg==0.6.0
-      - name: Check full-HD capture and decoding before model usage
+      - name: Check native capture and decoding before model usage
         run: python "$CI_DIR/screen.py"
       - name: Prepare exact public Acycle and isotope inputs
         run: python "$CI_DIR/prepare.py"
@@ -76,7 +82,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-WTC-review
+          name: mac-WTC-review-${{ matrix.width }}
           path: ${{ runner.temp }}/Output/
           retention-days: 1
           if-no-files-found: warn

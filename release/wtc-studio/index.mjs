@@ -123,9 +123,8 @@ async function work(t,ctx,exec){
    const review=await call({action:'run',dataset:'china_lr04',_choice:'auto',review:true,show_result:true})
    if(review.stage!=='awaiting_review'||review.computed||!review.review_id)throw Error('没有收到本次审阅窗口。')
    t.job=review.review_id
+   // Keep the centered parameter window above both halves until the Run callback.
    await pause(t,1700*t.pace)
-   await bring(t,'chat')
-   await cue(t,ctx,exec,'小波相干 · 参数交接','参数窗已打开。录制脚本将在 3 秒后改动三个参数，并触发 Run by myself。',3)
    await bring(t,'matlab')
    status(t,'working','在参数窗输入 500、8 和 0.65，等待 MATLAB 完成。')
    const confirmation=await call({action:'movie_edit',job:t.job})

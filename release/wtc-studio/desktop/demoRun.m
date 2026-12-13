@@ -103,7 +103,7 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
         data=struct('cache',h,'params',p,'review',beforeRun,'dataset',opts.dataset,...
             'window',waiting.window,'owner',q.owner,'visible',opts.show_result,'job',opts.request_id);
         attach(data);
-        studioFloat(h.figxwt,true);studioFloat(h.figwave,true);
+        studioFloat(h.figwave,true);
         result=saveLive(data,out);
     catch err
         if isgraphics(ui)
@@ -201,20 +201,17 @@ setappdata(f,'LiveTipSource',d);
 if ~isappdata(f,'PickedWTC'),setappdata(f,'PickedWTC',zeros(0,2));end
 setappdata(f,'WTCage',d.cache.t(:));setappdata(f,'WTCperiod',d.cache.period(:));
 set(f,'WindowButtonDownFcn',@(fig,evt)demoPick(fig,'mouse'),...
-    'Name',['Acycle WTC | ' d.dataset ' | Click: mark   Right-click: undo   Shift-click: clear'],...
+    'Name',['Acycle  |  XWT + WTC    ·    ' strrep(d.dataset,'_',' × ')],...
     'NumberTitle','off','PaperPositionMode','auto','InvertHardcopy','off');
 demoPick(f,'paint');
 end
 function result=saveLive(d,out)
-h=d.cache;wtc=h.figwave;cross=h.figxwt;
+h=d.cache;wtc=h.figwave;
 liveTip(wtc,'hide');
-if isgraphics(cross),set(cross,'Name',['Acycle XWT | ' d.dataset]);end
 if d.visible
-    if isgraphics(cross),set(cross,'Visible','on');end
     % Export requests during a chat turn must not take focus from the editor.
     set(wtc,'Visible','on');
 else
-    if isgraphics(cross),set(cross,'Visible','off');end
     set(wtc,'Visible','off');
 end
 drawnow;

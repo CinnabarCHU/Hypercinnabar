@@ -52,6 +52,7 @@ def probe():
     check=sp.run([ff,'-hide_banner','-i',str(root/'capture.mp4'),'-frames:v','4','-f','null','-'],capture_output=True,text=True,check=True)
     log=(root/'encoder.log').read_text(errors='ignore')
     print(log[-1800:]);print(check.stderr[-1100:])
-    assert '1920x1080' in log and '1920x1080' in check.stderr and 'Video:' in check.stderr
+    expected='1280x720' if os.getenv('STUDIO_WIDTH')=='1280' else '1920x1080'
+    assert expected in log and expected in check.stderr and 'Video:' in check.stderr
     (root/'capture.mp4').unlink()
 if __name__=='__main__':probe()

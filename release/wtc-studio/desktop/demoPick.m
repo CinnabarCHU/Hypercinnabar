@@ -34,15 +34,22 @@ liveTip(f,'hide');
 setappdata(f,'PickedWTC',pts);
 last=[];
 delete(findall(ax,'Tag','PickedWTC'));
+other=findall(f,'Type','axes','Tag','AcycleXWTGrid');
+delete(findall(f,'Tag','PickedXWT'));
+[~,small]=studioColumn();
 for n=1:size(pts,1)
     x=age(pts(n,1));y=log2(period(pts(n,2)));
     if x<ax.XLim(1)||x>ax.XLim(2)||y<ax.YLim(1)||y>ax.YLim(2),continue;end
-    dot=line(ax,x,y,'LineStyle','none','Marker','o','MarkerSize',8,'MarkerFaceColor',[.10 .17 .25],...
+    dot=line(ax,x,y,'LineStyle','none','Marker','o','MarkerSize',9-2*small,'MarkerFaceColor',[.10 .17 .25],...
         'MarkerEdgeColor','w','LineWidth',1.6,'HitTest','off','Tag','PickedWTC');
     if n==size(pts,1),last=dot;end
-    dx=.009*diff(ax.XLim);if x>ax.XLim(2)-4*dx,dx=-3.2*dx;end
-    text(ax,x+dx,y,char(64+n),'BackgroundColor','w','Color',[.1 .17 .25],...
-        'Margin',1,'FontWeight','bold','FontSize',12,'HitTest','off','Tag','PickedWTC','Clipping','on');
+    dx=(.013+.004*small)*diff(ax.XLim);if x>ax.XLim(2)-4*dx,dx=-3.2*dx;end
+    letter=text(ax,x+dx,y,char(64+n),'BackgroundColor','w','Color',[.1 .17 .25],...
+        'Margin',1,'FontWeight','bold','FontSize',13-2*small,'HitTest','off','Tag','PickedWTC','Clipping','on');
+    if isscalar(other)
+        set(copyobj(dot,other),'Tag','PickedXWT');
+        set(copyobj(letter,other),'Tag','PickedXWT');
+    end
 end
 if ~isempty(last)&&any(strcmp(action,{'add','undo'}))
     liveTip(f,'show',last);
