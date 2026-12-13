@@ -17,7 +17,7 @@ function save(path,obj){
 }
 const digest=v=>createHash('sha256').update(v).digest('hex')
 const owner=a=>digest(String(a.session?.id??a.id))
-const labels=['样例与原始曲线','选择分析工具并检查采样','预填参数并等候','从会话执行并读图','选点后追问','只保留 A 并重绘','查证文献']
+const labels=['样例与原始曲线','选择分析工具并检查采样','预填参数并等候','从会话执行并读图','选点后追问','只保留 A 并重绘','从轨道到氧同位素']
 const pending=a=>Boolean(a.inbox?.nextTurn?.length||a.inbox?.nextStep?.length)
 async function bring(t,which){
  const target=which==='chat'?'chat':'matlab'
@@ -310,7 +310,7 @@ function literature(t,events,answer){
  const checked=[...new Map((t.checks??[]).map(x=>[x.doi,x])).values()]
  const safe=answer.replace(/sk-[\w-]{10,}/g,'[已隐藏]').replace(/(https?:\/\/[^\s)?>]+)\?[^\s)>]+/g,'$1')
  save(join(t.dir,'Results','Literature.json'),{answer:safe,calls,checked})
- if(!calls.some(c=>c.success)&&!checked.length)throw Error('文献检索没有返回可核实的结果。')
+ // The shorter question leaves retrieval up to the assistant. Record it without requiring it.
 }
 async function maxEffort(t,a){
  await bring(t,'chat')
@@ -355,7 +355,7 @@ async function direct(t,a){
    if(i>=4&&a.model.current()?.reasoningEffort!=='max')throw Error('Max 未保留。')
    status(t,'running',String(i+1)+'/7  '+labels[i])
    const before=await sendThroughComposer(t,a,t.prompts[i])
-   if(i===6)status(t,'searching','等待 DeepSeek 检索论文。')
+   if(i===6)status(t,'summarizing','等待 DeepSeek 回答。')
    await a.whenIdle()
    check(t)
    settled(a,before)
@@ -386,7 +386,7 @@ async function direct(t,a){
    }
    if(i===6){
      literature(t,events,answer)
-     status(t,'cited','文献回答已显示。')
+     status(t,'summarized','分步回答已显示。')
    }
    note(t,'Completed turn '+(i+1))
    await pause(t,1000*[10,10,4.5,16,16,9,t.hold][i])

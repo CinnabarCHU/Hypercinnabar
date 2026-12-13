@@ -230,8 +230,8 @@ def film(page,chrome,matlab,sid):
                         page.wait_for_timeout(500)
                         preview=view_native(page)
                         if preview:event('Native curves in chat')
-                    if s['stage'] in ('explained','answered','cited'):
-                        name={'explained':'Reading','answered':'Followup','cited':'Literature'}[s['stage']]
+                    if s['stage'] in ('explained','answered','summarized'):
+                        name={'explained':'Reading','answered':'Followup','summarized':'Literature'}[s['stage']]
                         bounds=view_reading(page,read(take/'Results'/(name+'.json'))['answer'])
                         reading_bounds[name]=bounds
                         if bounds:
@@ -293,7 +293,9 @@ def film(page,chrome,matlab,sid):
     for idx,pattern in enumerate((r'小波|wavelet|\b[wx]tc\b|\bxwt\b',r'参数窗|参数框|配置窗|打开.{0,6}参数|预填|4\s*kyr')):
         if re.search(pattern,turns[idx]['answer'],re.I):log('Review earlier-than-requested content in answer '+str(idx+1))
     lit=read(results/'Literature.json')
-    assert lit['answer'].strip() and (lit['checked'] or any(x['success'] for x in lit['calls']))
+    assert lit['answer'].strip() and isinstance(lit['calls'],list) and isinstance(lit['checked'],list)
+    assert all(c['tool'] in ('web_search','web_fetch','verify_papers') and isinstance(c['success'],bool)
+               for c in lit['calls'])
     seq=[label for _,label in events]
     # Fast collection can pass between two UI polls. Verify the actual
     # operations on the same job, without relying on a transient label.
@@ -324,7 +326,7 @@ def film(page,chrome,matlab,sid):
     write(out/'Verified.json',dict(turns=7,final_points=1,executed_by=executed_by,efforts=[r['effort'] for r in turns],
           literature_calls=lit['calls'],crossref_records=len(lit['checked']),reading_bounds=reading_bounds,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
           source=source,points=2,tip_modes=clicked['tip_modes'],second_image=follow['image_in_tool_result'],model=reading['model'],image_in_tool_result=reading['image_in_tool_result']))
-    print('Seven turns, result source, Max, A only, full phase and literature verified. Image block:',reading['image_in_tool_result'],flush=True)
+    print('Seven turns, result source, Max, A only, full phase and final answer verified. Image block:',reading['image_in_tool_result'],flush=True)
 def run():
     key=os.environ.pop('DEEPSEEK_API_KEY','')
     assert key, 'No configured DeepSeek test key'
