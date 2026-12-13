@@ -54,7 +54,9 @@ if isRun
     if q.review
         h=acgui.state(ui);
         set(h.pushbutton2,'Enable','on','Callback',@(src,evt)manualRun(main,workspace,ui,q.request_id));
+        studioFloat(main,false);
         set(ui,'CloseRequestFcn',@(src,evt)cancelReview(main,ui,out),'Visible','on');
+        studioFloat(ui,true);
         drawnow
     end
 end
@@ -94,12 +96,14 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
         if strcmp(beforeRun.executed_by,'user')
             activity(ui,out,waiting.q.request_id,'user_started','');
         end
+        studioFloat(ui,false);
         h=compute(h);
         h.edit1=struct('String',r.series_1);h.edit2=struct('String',r.series_2);
         h=demoRedraw(h,p);
         data=struct('cache',h,'params',p,'review',beforeRun,'dataset',opts.dataset,...
             'window',waiting.window,'owner',q.owner,'visible',opts.show_result,'job',opts.request_id);
         attach(data);
+        studioFloat(h.figxwt,true);studioFloat(h.figwave,true);
         result=saveLive(data,out);
     catch err
         if isgraphics(ui)
@@ -207,7 +211,8 @@ liveTip(wtc,'hide');
 if isgraphics(cross),set(cross,'Name',['Acycle XWT | ' d.dataset]);end
 if d.visible
     if isgraphics(cross),set(cross,'Visible','on');end
-    figure(wtc);set(wtc,'Visible','on');
+    % Export requests during a chat turn must not take focus from the editor.
+    set(wtc,'Visible','on');
 else
     if isgraphics(cross),set(cross,'Visible','off');end
     set(wtc,'Visible','off');

@@ -29,6 +29,8 @@ uicontrol(h.uipanel3,'Style','text','Units','normalized','Position',[.025 .02 .9
     'Tag','WTCInstructions','String',{'Or tell DeepSeek';'"I am ready"';'in the same chat.'},...
     'ForegroundColor',[.05 .26 .30],'FontSize',10);
 set(ui,'Name','Acycle | Review parameters and run here or in DeepSeek Harness',...
-    'Units','normalized','Position',[.08 .24 .70 .59],'NumberTitle','off');
+    'Units','normalized','Position',[.166 .202 .696 .554],'NumberTitle','off');
+set(findall(ui,'Type','uicontrol'),'FontUnits','points','FontSize',12);
+set(h.pushbutton2,'FontWeight','bold','FontSize',12);
 setappdata(ui,'Proposal',demoParams(h));
 end

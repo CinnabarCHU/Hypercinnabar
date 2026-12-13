@@ -28,10 +28,10 @@ if plot_series ==1
         set(gcf,'units','norm') % set location
         set(gcf, 'color','white')
         set(gcf,'Renderer','opengl')
-        set(gcf,'position',[0.406,0.21,0.576,0.70])
+        set(gcf,'position',[.364 .155 .607 .674])
     end
     try
-        set(handles.figwave,'position',[0.406,0.21,0.576,0.70]);
+        set(handles.figwave,'position',[.364 .155 .607 .674]);
         set(handles.figwave,'KeyPressFcn',@closeOnCtrlW);
         set(handles.figwave,'WindowKeyPressFcn',@closeOnCtrlW);
     catch
@@ -160,10 +160,10 @@ elseif plot_series == 0
         set(gcf,'units','norm') % set location
         set(gcf, 'color','white')
         set(gcf,'Renderer','opengl')
-        set(gcf,'position',[0.406,0.21,0.576,0.70])
+        set(gcf,'position',[.364 .155 .607 .674])
     end
     try
-        set(handles.figwave,'position',[0.406,0.21,0.576,0.70]);
+        set(handles.figwave,'position',[.364 .155 .607 .674]);
         set(handles.figwave,'KeyPressFcn',@closeOnCtrlW);
         set(handles.figwave,'WindowKeyPressFcn',@closeOnCtrlW);
     catch

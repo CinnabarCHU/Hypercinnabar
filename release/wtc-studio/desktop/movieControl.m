@@ -104,10 +104,10 @@ end
     function showResult(data)
         % Keep the two real Acycle windows visible without depending on pixel coordinates.
         if isgraphics(data.cache.figxwt)
-            set(data.cache.figxwt,'Units','normalized','Position',[.024 .18 .31 .53]);
+            set(data.cache.figxwt,'Units','normalized','Position',[.044 .155 .305 .506]);
             figure(data.cache.figxwt);
         end
-        set(data.cache.figwave,'Units','normalized','Position',[.345 .12 .635 .74]);
+        set(data.cache.figwave,'Units','normalized','Position',[.364 .155 .607 .674]);
         figure(data.cache.figwave); drawnow;
     end
     function waitFor(seconds)

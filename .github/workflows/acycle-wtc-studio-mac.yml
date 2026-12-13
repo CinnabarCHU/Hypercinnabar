@@ -30,7 +30,7 @@ jobs:
           /usr/sbin/screencapture -x -D 1 "$RUNNER_TEMP/probe.png"
           sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/probe.png"
           python -m pip install -q imageio-ffmpeg==0.6.0
-      - name: Verify recording, stop, and playback at 720p before model usage
+      - name: Check full-HD capture and decoding before model usage
         run: python "$CI_DIR/screen.py"
       - name: Prepare exact public Acycle and isotope inputs
         run: python "$CI_DIR/prepare.py"
@@ -67,7 +67,7 @@ jobs:
         uses: matlab-actions/run-command@v2
         with:
           command: addpath(fullfile(pwd,'release','wtc-studio'));hostStudio
-      - name: Encode small silent preview
+      - name: Package silent desktop take
         if: always()
         run: |
           tail -c 1800 "$RUNNER_TEMP/controller.log" || true

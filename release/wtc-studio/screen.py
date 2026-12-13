@@ -15,7 +15,7 @@ def start():
     cfg=settings()
     cmd=[cfg['bin'],'-nostats','-hide_banner','-y','-f','avfoundation','-framerate','25',
          '-capture_cursor','0','-i',str(cfg['display'])+':none','-an',
-         '-vf','fps=15,scale=1280:-2:flags=lanczos','-pix_fmt','yuv420p',
+         '-vf','fps=15','-pix_fmt','yuv420p',
          '-c:v','libx264','-preset','veryfast','-crf','22','-g','45',
          '-movflags','+frag_keyframe+empty_moov+default_base_moof',str(root/'capture.mp4')]
     with (root/'encoder.log').open('wb') as log:
@@ -52,6 +52,6 @@ def probe():
     check=sp.run([ff,'-hide_banner','-i',str(root/'capture.mp4'),'-frames:v','4','-f','null','-'],capture_output=True,text=True,check=True)
     log=(root/'encoder.log').read_text(errors='ignore')
     print(log[-1800:]);print(check.stderr[-1100:])
-    assert '1920x1080' in log and '1280x720' in check.stderr and 'Video:' in check.stderr
+    assert '1920x1080' in log and '1920x1080' in check.stderr and 'Video:' in check.stderr
     (root/'capture.mp4').unlink()
 if __name__=='__main__':probe()

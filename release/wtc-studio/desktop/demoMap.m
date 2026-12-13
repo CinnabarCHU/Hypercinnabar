@@ -152,7 +152,8 @@ end
 if plot_swap == 0
     demoAxis=gca;
     xlabel(demoAxis,'Age (ka)');
-    title(demoAxis,'Wavelet coherence (R^2)');
+    set(findall(handles.figwave,'Type','axes'),'FontSize',12);
+    title(demoAxis,'WTC   |   Wavelet coherence (R^2)');
     oldPos=demoAxis.Position;
     cb=colorbar(demoAxis,'eastoutside');
     cb.Units='normalized';

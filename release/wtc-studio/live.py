@@ -54,12 +54,21 @@ def initialize(page):
                 return rec['id']
         wait(400)
     raise RuntimeError('No visible LIVE editor')
-def activate(which,chrome,matlab,page):
+def activate(which,chrome,matlab,page,token=None):
+    # Wait for the MATLAB event loop to raise / lower only the target figure(s).
+    if token:
+        receipt=state/'layers.txt'
+        for _ in range(125):
+            if receipt.exists() and receipt.read_text().strip()==token:break
+            page.wait_for_timeout(60)
+        else:raise RuntimeError('Acycle did not acknowledge the new window order')
     sp.run(['/usr/bin/osascript','-l','JavaScript',str(here/'front.js'),which,str(chrome.pid),str(matlab)],timeout=5,stdout=sp.DEVNULL,stderr=sp.DEVNULL,check=True)
     if which=='chat':
         page.bring_to_front()
         page.wait_for_function("document.visibilityState==='visible' && document.hasFocus()",timeout=4200)
-    page.wait_for_timeout(260)
+    page.wait_for_timeout(280)
+    if page.evaluate("document.visibilityState")!='visible':
+        raise RuntimeError('Harness is no longer visible on the desktop')
 def film(page,chrome,matlab,sid):
     recorder=start()
     ts=time.monotonic()
@@ -79,7 +88,7 @@ def film(page,chrome,matlab,sid):
             if (state/'focus.json').exists():
                 cmd=read(state/'focus.json')
                 if cmd['token']!=focus:
-                    activate(cmd['target'],chrome,matlab,page)
+                    activate(cmd['target'],chrome,matlab,page,cmd['token'])
                     focus=cmd['token']
                     event('Foreground '+cmd['target'])
                     write(state/'focused.json',cmd)
@@ -110,7 +119,7 @@ def film(page,chrome,matlab,sid):
     shutil.copyfile(take/'Results/03_Turbo.png',out/'WTC.png')
     tips=next((s.split('为 ')[-1] for s in (take/'steps.log').read_text().splitlines() if '现场读数显示方式' in s),'')
     print('WTC tip types',tips,'NOAA',read(take/'source.json')['retrieval'],flush=True)
-    write(out/'Verified.json',dict(turns=4,tip_modes=tips,source=read(take/'source.json')['retrieval']))
+    write(out/'Verified.json',dict(turns=4,keep_harness_visible=True,tip_modes=tips,source=read(take/'source.json')['retrieval']))
 def run():
     key=os.environ.pop('DEEPSEEK_API_KEY','')
     assert key, 'No configured DeepSeek test key'
@@ -135,9 +144,12 @@ def run():
         else:raise RuntimeError('DSH boot timeout')
         url=m[1];assert urlparse(url).hostname=='127.0.0.1'
         log('Official DeepSeek Harness Web server running')
+        (browserDir/'Default').mkdir(parents=True,exist_ok=True)
+        write(browserDir/'Default/Preferences',{'translate':{'enabled':False},
+            'translate_blocked_languages':['en','zh','zh-CN'],'intl':{'accept_languages':'zh-CN,zh,en'}})
         chrome=sp.Popen([app,'--no-first-run','--no-default-browser-check','--disable-sync','--disable-background-networking',
             '--use-mock-keychain','--disable-search-engine-choice-screen','--lang=zh-CN','--disable-session-crashed-bubble',
-            '--window-size=1870,997','--window-position=22,33','--remote-debugging-port=0',
+            '--disable-features=Translate,TranslateUI','--window-size=1904,1032','--window-position=8,32','--remote-debugging-port=0',
             '--user-data-dir='+str(browserDir),'--app='+url],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
         waitfor(browserDir/'DevToolsActivePort',45)
         port=int((browserDir/'DevToolsActivePort').read_text().splitlines()[0])

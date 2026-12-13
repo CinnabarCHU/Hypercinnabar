@@ -45,30 +45,30 @@ catch
     set(gcf,'Name',['Acycle: ',lang_var{wave28}])
     set(gcf,'units','norm') % set location
     set(gcf, 'color','white')
-    set(gcf,'position',[0.04,0.06,0.45,0.34])
+    set(gcf,'position',[.044 .155 .305 .506])
 end
 try
-    set(handles.figxwt,'position',[0.04,0.06,0.45,0.34]);
+    set(handles.figxwt,'position',[.044 .155 .305 .506]);
     set(handles.figxwt,'KeyPressFcn',@closeOnCtrlW);
     set(handles.figxwt,'WindowKeyPressFcn',@closeOnCtrlW);
 catch
 end
     
-subplot('position',[0.1 0.1 0.852 0.8]);
+subplot('position',[.12 .12 .741 .786]);
 H = imagesc(t,log2(period),log2(abs(Wxy/(sigmax*sigmay))));
 
 clim=get(gca,'clim'); %center color limits around log2(1)=0
 clim=[-1 1]*max(clim(2),3);
 set(gca,'clim',clim)
 
-HCB=colorbar;
-set(HCB,'ytick',-7:7);
-barylbls=rats(2.^(get(HCB,'ytick')'));
-barylbls([1 end],:)=' ';
-barylbls(:,all(barylbls==' ',1))=[];
-set(HCB,'yticklabel',barylbls);
-set(HCB,'visible','off')
-
+crossAxes=gca;
+set(crossAxes,'FontSize',12);
+HCB=colorbar(crossAxes,'eastoutside');
+HCB.Units='normalized';
+HCB.Position=[.888 .12 .024 .786];
+crossAxes.Position=[.12 .12 .741 .786];
+HCB.Ticks=ceil(clim(1)):floor(clim(2));
+HCB.FontSize=11;
 
 if plot_phase
     hold on
@@ -148,7 +148,8 @@ else
     ylabel([lang_var{main15},' (',handles.unit,')'])
 end
 set(gca,'XLim',xlim(:))
-title('XWT')
+xlabel('Age (ka)');
+title('XWT   |   Cross-wavelet power (log_2 scale)')
 if plot_linelog
     set(gca,'YLim',[pt1,pt2],...
     'YTick',Yticks(:), ...

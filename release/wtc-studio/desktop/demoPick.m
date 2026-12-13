@@ -42,7 +42,7 @@ for n=1:size(pts,1)
     if n==size(pts,1),last=dot;end
     dx=.009*diff(ax.XLim);if x>ax.XLim(2)-4*dx,dx=-3.2*dx;end
     text(ax,x+dx,y,char(64+n),'BackgroundColor','w','Color',[.1 .17 .25],...
-        'Margin',1,'FontWeight','bold','HitTest','off','Tag','PickedWTC','Clipping','on');
+        'Margin',1,'FontWeight','bold','FontSize',12,'HitTest','off','Tag','PickedWTC','Clipping','on');
 end
 if ~isempty(last)&&any(strcmp(action,{'add','undo'}))
     liveTip(f,'show',last);
