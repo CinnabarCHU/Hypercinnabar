@@ -193,7 +193,10 @@ export function renderResult(_args, value) {
   // image. The provider receives its pixels plus numerical checks, once.
   if (['interpret','points'].includes(value.action) && value.figure_attachment) {
     const {figure_attachment, ...evidence}=value
-    return [{type:'text',text:JSON.stringify(evidence)},{type:'image',attachment:figure_attachment}]
+    const detail=modelValue(evidence)
+    if(detail.presentation)detail.presentation.model_visual_inspection=true
+    return [{type:'text',text:JSON.stringify(detail)},{type:'image',attachment:figure_attachment},
+      ...(value.presentation?.files??[]).map(item=>({type:'file',attachment:item.attachment}))]
   }
   const blocks = [{ type: 'text', text: JSON.stringify(modelValue(value)) }]
   for (const item of value.presentation?.images ?? []) blocks.push({ type: 'image', attachment: item.attachment, offloaded: true })

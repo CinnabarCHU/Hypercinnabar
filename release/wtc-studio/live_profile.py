@@ -22,10 +22,11 @@ def install():
     preset={'id':'preset-wtclive2','name':'@deepseek-ai/dsh-agent-preset','config':{
         'id':'acycle-wtc-live','name':'Acycle WTC LIVE','order':0,
         'description':'LR04 × La04 ETP · 0–2 Ma 小波相干分析',
-        'plugins':[native,{'id':'wtclive2-present','name':'@deepseek-ai/dsh-tool-present'}]}}
+        'plugins':[native,{'id':'wtclive2-web','name':'@deepseek-ai/dsh-tool-web',
+               'config':{'search':True,'fetch':True,'searchTimeoutMs':50000,'fetchTimeoutMs':35000,'fetchMaxOutputChars':22000}},{'id':'wtclive2-present','name':'@deepseek-ai/dsh-tool-present'}]}}
     (pkg/'package.json').write_text(json.dumps(src))
     (pkg/'cordis.patch.yml').write_text(json.dumps([{'insert':[{'id':'wtclive2-ui','name':name},preset]}],ensure_ascii=False))
-    for n in ['index.mjs','panel-host.mjs','transport.mjs','client.js','attachments.mjs']:
+    for n in ['index.mjs','papers.mjs','panel-host.mjs','transport.mjs','client.js','attachments.mjs']:
         shutil.copyfile(here/n,pkg/n)
     # Use the official in-app directory picker on all operating systems.
     # A native macOS folder sheet cannot be operated by a web controller.

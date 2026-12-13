@@ -80,7 +80,7 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
     ui=waiting.ui; h=acgui.state(ui);
     if ~isRun
         % Commit a still-focused native text edit without requiring Tab.
-        uicontrol(h.pushbutton2);drawnow;pause(.06);drawnow;
+        uicontrol(h.edit3);drawnow;pause(.06);drawnow;
         assert(isgraphics(ui),'Review was closed.');
     end
     [r,p]=summary(ui,h,waiting);
@@ -132,6 +132,10 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
     delete(ui);rmappdata(main,'PendingWTC');
     result.form_closed=~isgraphics(ui);
     setappdata(main,'ActiveWTC',data);
+    if strcmp(beforeRun.executed_by,'harness') && strcmp(opts.dataset,'lr04_etp')
+        setappdata(main,'WTCOriginalMatrix',data.cache.Rsq);
+        setappdata(main,'XWTOriginalMatrix',data.cache.Wxy);
+    end
     if opts.review
         if strcmp(beforeRun.executed_by,'user')
             result.workspace_display=publishManual(main,workspace,data,out);
@@ -155,6 +159,10 @@ if strcmp(q.action,'restyle')
     assert(p.min_period<p.max_period,'Min period must be less than max period.');
     data.params=p;
     originalPicks=getappdata(fig,'PickedWTC');
+    if isfield(q,'keep_first') && q.keep_first
+        assert(isequal(size(originalPicks),[2 2]),'Expected A and B before removing B.');
+        originalPicks=originalPicks(1,:);
+    end
     data.cache=demoRedraw(data.cache,p);
     setappdata(data.cache.figwave,'PickedWTC',originalPicks);
     attach(data);

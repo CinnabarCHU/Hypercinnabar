@@ -16,7 +16,7 @@ drawnow;
 last='';
 request=fullfile(state,'focus.json');
 elapsed=tic;
-while ~isfile(fullfile(state,'finished')) && toc(elapsed)<1050
+while ~isfile(fullfile(state,'finished')) && toc(elapsed)<1320
     assert(isgraphics(main),'Acycle has closed.');
     if isfile(request)
         cmd=jsondecode(fileread(request));
@@ -32,9 +32,9 @@ end
 assert(isfile(fullfile(state,'passed')),'Studio did not finish.');
 d=getappdata(main,'ActiveWTC');
 assert(isequaln(getappdata(main,'WTCOriginalMatrix'),d.cache.Rsq));
-assert(strcmp(d.dataset,'lr04_etp') && size(getappdata(d.cache.figwave,'PickedWTC'),1)==2)
+assert(strcmp(d.dataset,'lr04_etp') && size(getappdata(d.cache.figwave,'PickedWTC'),1)==1)
 assert(isequaln(getappdata(main,'XWTOriginalMatrix'),d.cache.Wxy));
-disp('LR04/ETP spectra and two selections preserved.')
+disp('LR04/ETP spectra and point A preserved.')
 reportBoth(d);
 end
 
@@ -85,7 +85,7 @@ x=findall(h.figwave,'Type','axes','Tag','AcycleXWTGrid');
 w=findall(h.figwave,'Type','axes','Tag','AcycleWTCGrid');
 assert(isscalar(x)&&isscalar(w)&&isequal(x.XLim,w.XLim)&&isequal(x.YLim,w.YLim));
 assert(max(abs(x.Position([1 3])-w.Position([1 3])))<.001);
-assert(numel(findall(x,'Tag','PickedXWT'))==4 && numel(findall(w,'Tag','PickedWTC'))==4);
+assert(numel(findall(x,'Tag','PickedXWT'))==2 && numel(findall(w,'Tag','PickedWTC'))==2);
 assert(~d.params.significance && d.params.arrows && d.params.full_phase && d.params.coi);
 assert(strcmp(d.params.palette,'turbo') && d.params.phase_threshold==0);
 assert(isempty(findall(x,'Type','contour')) && isempty(findall(w,'Type','contour')));
@@ -98,5 +98,5 @@ assert(all(ismember([3 8],x.YTick)) && all(ismember([3 8],w.YTick)));
 assert(isequal(x.XLim,[0 2000]) && isequal(h.t(:),(0:4:2000)'));
 assert(isequaln(get(findall(x,'Type','image'),'CData'),log2(abs(h.Wxy/(h.sigmax*h.sigmay)))));
 assert(isequaln(get(findall(w,'Type','image'),'CData'),h.Rsq));
-disp('Balanced spectra, two marked points, 501 matched ages verified.')
+disp('Balanced spectra, point A, 501 matched ages verified.')
 end

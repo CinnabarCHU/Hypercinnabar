@@ -1,5 +1,5 @@
 """Run the official DSH Web client in a dedicated macOS app window.
-All requests, drafts and tool results use the real six-turn Studio preset.
+All requests, drafts and tool results use the real seven-turn Studio preset.
 """
 import hashlib,os,re,sys,subprocess as sp,json,time,shutil,signal,contextlib
 from pathlib import Path
@@ -133,6 +133,8 @@ def view_reading(page,answer):
     # Frame the actual final text even if Harness has scrolled to an image.
     # Read only text positions. Never edit the assistant's message or its DOM.
     prose=re.sub(r'!\[[^\]]*\]\([^)]*\)','',answer)
+    prose=re.sub(r'\[([^\]]+)\]\([^)]*\)',r'\1',prose)
+    prose=re.sub(r'(?m)^\s*(?:\d+[.)、]|[-*])\s*','',prose)
     locate=r"""answer => {
       const root=[...document.querySelectorAll('[data-conversation-session]')].find(x=>x.getBoundingClientRect().width)
       if(!root)return null
@@ -168,6 +170,28 @@ def view_reading(page,answer):
     page.mouse.move(14,60)
     return pos
 
+def set_max(page):
+    trigger=page.locator('button[aria-haspopup="menu"]:visible').filter(has_text=re.compile('DeepSeek.*Flash',re.I)).last
+    trigger.wait_for(timeout=6500)
+    if re.search('Max',trigger.inner_text(),re.I):return True
+    if not re.search('High',trigger.inner_text(),re.I):
+        raise RuntimeError('Unexpected initial model effort.')
+    def choose(item):
+        item.hover(timeout=4000)
+        page.wait_for_timeout(600)
+        item.click(delay=180,timeout=5000)
+        page.wait_for_timeout(800)
+    choose(trigger)
+    choose(page.get_by_role('menuitem').filter(has_text=re.compile('High',re.I)).last)
+    choose(page.get_by_role('menuitemradio',name=re.compile('^Max$',re.I)).last)
+    for _ in range(40):
+        if re.search('Max',trigger.inner_text(),re.I):
+            page.mouse.move(14,60)
+            page.wait_for_timeout(850)
+            return True
+        page.wait_for_timeout(150)
+    raise RuntimeError('Max effort not selected.')
+
 def film(page,chrome,matlab,sid):
     recorder=start()
     ts=time.monotonic()
@@ -182,9 +206,9 @@ def film(page,chrome,matlab,sid):
         sid=begin_session(page,sid,event)
         claim_start=time.monotonic()
         t=now()
-        write(root/'state/start.json',dict(id=sid,name=take.name,issued=t,deadline=t+20000,expires=t+900000))
+        write(root/'state/start.json',dict(id=sid,name=take.name,issued=t,deadline=t+20000,expires=t+1170000))
         last=None;focus=None;preview=None;reading_bounds={}
-        while time.monotonic()-ts<905:
+        while time.monotonic()-ts<1175:
             if recorder.poll()!=None:raise RuntimeError('Screen recorder ended before the take')
             if (state/'focus.json').exists():
                 cmd=read(state/'focus.json')
@@ -198,15 +222,26 @@ def film(page,chrome,matlab,sid):
                 if s['time']!=last:
                     last=s['time']
                     event('Step '+str(s['index']+1)+' '+s['stage'])
+                    if s['stage']=='effort':
+                        assert set_max(page)
+                        event('High to Max in Harness')
+                        write(state/'max.json',dict(selected=True))
                     if s['stage']=='preview':
                         page.wait_for_timeout(500)
                         preview=view_native(page)
                         if preview:event('Native curves in chat')
-                    if s['stage'] in ('explained','answered'):
-                        name={'explained':'Reading','answered':'Followup'}[s['stage']]
+                    if s['stage'] in ('explained','answered','cited'):
+                        name={'explained':'Reading','answered':'Followup','cited':'Literature'}[s['stage']]
                         bounds=view_reading(page,read(take/'Results'/(name+'.json'))['answer'])
                         reading_bounds[name]=bounds
-                        if bounds:event(name+' positioned')
+                        if bounds:
+                            event(name+' positioned')
+                            if bounds[1]>517:
+                                page.wait_for_timeout(6800)
+                                page.mouse.move(460,325)
+                                page.mouse.wheel(0,min(bounds[1]-486,310))
+                                page.mouse.move(14,60)
+                                event(name+' continued')
                 if s['stage']=='done':break
                 if s['stage']=='failed':
                     detail=s['detail']
@@ -221,7 +256,7 @@ def film(page,chrome,matlab,sid):
         # Keep only the named public figures, numerical products and replies.
         results=take/'Results'
         for name in ('Native.png','Native.json','Sampling.json','Reading.json','Followup.json',
-                     'Style.json','Bands.json','Clicks.json'):
+                     'Style.json','Bands.json','Clicks.json','Turns.json','Literature.json','Pending.json'):
             src=results/name
             if src.is_file():shutil.copyfile(src,out/name)
         for stem,label in [('01_WTC','WTC'),('02_AB','Marked'),('03_Turbo','Turbo')]:
@@ -234,7 +269,7 @@ def film(page,chrome,matlab,sid):
     assert data.get('analysis_id') and not data.get('points')
     assert reading['analysis_id']==data['analysis_id'] and reading['answer'].strip()
     assert hashlib.sha256((results/'01_WTC.png').read_bytes()).hexdigest()==reading['image_sha256']
-    assert (take/'steps.log').read_text().count('Completed turn ')==6
+    assert (take/'steps.log').read_text().count('Completed turn ')==7
     marked=read(results/'02_AB.json')
     final=read(results/'03_Turbo.json')
     clicked=read(results/'Clicks.json')
@@ -245,7 +280,19 @@ def film(page,chrome,matlab,sid):
         assert msg['analysis_id']==data['analysis_id'] and msg['answer'].strip()
         assert msg['image_sha256']==hashlib.sha256((results/(stem+'.png')).read_bytes()).hexdigest()
     assert clicked['targets_ka_kyr']==[[1000,128],[1250,41]] and len(clicked['tip_modes'])==2
-    assert len(marked['points'])==2 and marked['points']==clicked['points']==final['points']
+    assert len(marked['points'])==2 and marked['points']==clicked['points']
+    assert final['points']==marked['points'][:1]
+    before=read(results/'Pending.json')
+    assert not before['computed'] and not before['manual_callback'] and before['job']==data['analysis_id']
+    assert data['review']['executed_by']=='harness' and before['current']==data['review']['current']
+    turns=read(results/'Turns.json')
+    assert [v['prompt'] for v in turns]==read(take/'shot.json')['prompts']
+    assert [v['effort'] for v in turns]==['high']*4+['max']*3
+    lit=read(results/'Literature.json')
+    assert lit['answer'].strip() and (lit['checked'] or any(x['success'] for x in lit['calls']))
+    seq=[label for _,label in events]
+    assert seq.index('Step 3 editing')<seq.index('Step 3 back')<seq.index('Step 4 running')<seq.index('Step 4 executing')
+    assert seq.index('High to Max in Harness')<seq.index('Step 5 marking')<seq.index('Step 5 running')
     assert marked['parameters']==data['parameters'] and final['analysis_id']==marked['analysis_id']==data['analysis_id']
     style=final['parameters']
     assert style['arrows'] and style['full_phase'] and style['phase_threshold']==0 and style['coi']
@@ -260,9 +307,10 @@ def film(page,chrome,matlab,sid):
     assert native['sha256']==hashlib.sha256((results/'Native.png').read_bytes()).hexdigest()
     assert check['default_kyr']==1 and source['step_kyr']==4 and source['aligned_rows']==501
     assert data['parameters']['max_period']==256 and data['review']['proposed']['max_period']==128
-    write(out/'Verified.json',dict(turns=6,reading_bounds=reading_bounds,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
+    write(out/'Verified.json',dict(turns=7,final_points=1,executed_by='harness',efforts=[r['effort'] for r in turns],
+          literature_calls=lit['calls'],crossref_records=len(lit['checked']),reading_bounds=reading_bounds,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
           source=source,points=2,tip_modes=clicked['tip_modes'],second_image=follow['image_in_tool_result'],model=reading['model'],image_in_tool_result=reading['image_in_tool_result']))
-    print('Six turns, two WTC selections and full phase fields verified. Image block:',reading['image_in_tool_result'],flush=True)
+    print('Seven turns, chat execution, Max, A only, full phase and literature verified. Image block:',reading['image_in_tool_result'],flush=True)
 def run():
     key=os.environ.pop('DEEPSEEK_API_KEY','')
     assert key, 'No configured DeepSeek test key'

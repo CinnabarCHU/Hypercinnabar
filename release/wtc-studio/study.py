@@ -187,7 +187,12 @@ def examples(ws,state,q,act):
     if common:raise ValueError('The two original time grids unexpectedly match')
     if 'step_kyr' not in q:
         checked.write_text(json.dumps(native))
-        return dict(stage='needs_interval',native=native,resampled=False,computed=False,default_kyr=1,
+        quality={}
+        for label,values in [('LR04',clip),('La04_ETP',etp)]:
+            ts=[x for x,y in values]
+            quality[label]=dict(samples=len(values),nonfinite=sum(not math.isfinite(v) for row in values for v in row),
+                repeated_ages=len(ts)-len(set(ts)),increasing=all(a<b for a,b in zip(ts,ts[1:])))
+        return dict(stage='needs_interval',quality=quality,native=native,resampled=False,computed=False,default_kyr=1,
             reason='两条记录覆盖相同的年龄范围，但采样时刻不同。WTC 需要相同的等间距年龄网格。',
             proposal='默认沿用 ETP 的 1 kyr 网格，仅对 LR04 线性插值。请确认插值间隔。')
     if not checked.exists() or json.loads(checked.read_text())!=native:
