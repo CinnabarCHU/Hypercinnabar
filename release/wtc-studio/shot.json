@@ -2,8 +2,10 @@
   "typing_ms": 88,
   "tip_hold_seconds": 4.0,
   "pace": 1.0,
-  "between_replies_seconds": 5,
-  "final_hold_seconds": 23,
+  "read_pixels_per_second": 30,
+  "prompt_hold_seconds": 3.4,
+  "between_replies_seconds": 4.4,
+  "final_hold_seconds": 7.2,
   "prompts": [
     "请从 Acycle 自带的样例中读取 LR04 和 La04 ETP 序列，截取最近 2 Myr。保留各自的原始采样，不做插值。把两条曲线按同一年龄轴上下排列，直接画在聊天里。能否解释一下这两个序列所记录的内容？",
     "我很好奇地球气候与天文节律的联系在不同的时期是否始终保持稳定，有没有什么分析技术可以揭示这种联系在不同周期尺度上的变化？你能否在 Acycle 找找看看有没有合适的工具给我推荐一下？",

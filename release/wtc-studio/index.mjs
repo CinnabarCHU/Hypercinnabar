@@ -326,6 +326,19 @@ async function maxEffort(t,a){
  }
  throw Error('当前会话没有切换到 Max。')
 }
+// Advance only after this exact response has passed the visible composer.
+async function waitForReadThrough(t,turn){
+ const receipt=join(t.dir,'state','read-'+turn+'.json')
+ for(;;){
+   check(t)
+   if(existsSync(receipt)){
+     const ack=read(receipt)
+     if(ack.turn!==turn||!ack.startVisible||!ack.endVisible)throw Error('未确认回答首尾的显示位置。')
+     return
+   }
+   await pause(t,125)
+ }
+}
 async function direct(t,a){
  status(t,'running','会话已连接。即将发送第一条演示请求。')
  await pause(t,1100)
@@ -333,6 +346,10 @@ async function direct(t,a){
  const trace=[]
  for(t.index=0;t.index<labels.length;t.index++){
    check(t)
+   if(t.index>0){
+     status(t,'opening','开始下一段。')
+     await pause(t,700*t.pace)
+   }
    if(t.index===4){
      await maxEffort(t,a)
      await bring(t,'matlab')
@@ -389,7 +406,7 @@ async function direct(t,a){
      status(t,'summarized','分步回答已显示。')
    }
    note(t,'Completed turn '+(i+1))
-   await pause(t,1000*[10,10,4.5,16,16,9,t.hold][i])
+   await waitForReadThrough(t,i+1)
    if(i===2){
      await bring(t,'matlab')
      status(t,'editing','修改参数，不点击运行。')
@@ -469,7 +486,7 @@ export async function apply(ctx,config){
      if(takeCfg.root!==dir||takeCfg.workspace!==join(dir,'workspace')||takeCfg.python!==config.python)return
      writeFileSync(join(dir,'state','claimed'),id,{flag:'wx',mode:0o600})
      rmSync(hello,{force:true})
-     const t=c.take={id,dir,bound:()=>belongs(a)&&owner(ctx.agents.get(a.id)??{})===id,index:0,ms:shot.typing_ms,pace:shot.pace,gap:shot.between_replies_seconds,hold:shot.final_hold_seconds,
+     const t=c.take={id,dir,bound:()=>belongs(a)&&owner(ctx.agents.get(a.id)??{})===id,index:0,ms:shot.typing_ms,pace:shot.pace,
        app:takeCfg.app,prompts:shot.prompts,expires:job.expires,cancel:new AbortController(),finished:false,
        cfg:{...config,demoRoot:dir,workspace:takeCfg.workspace}}
      direct(t,a).catch(e=>finish(t,e))

@@ -16,7 +16,7 @@ drawnow;
 last='';
 request=fullfile(state,'focus.json');
 elapsed=tic;
-while ~isfile(fullfile(state,'finished')) && toc(elapsed)<1320
+while ~isfile(fullfile(state,'finished')) && toc(elapsed)<1620
     assert(isgraphics(main),'Acycle has closed.');
     if isfile(request)
         cmd=jsondecode(fileread(request));

@@ -112,63 +112,37 @@ def activate(which,chrome,matlab,page,token=None):
     page.wait_for_timeout(280)
     if page.evaluate("document.visibilityState")!='visible':
         raise RuntimeError('Harness is no longer visible on the desktop')
-def view_native(page):
-    # Keep the actual wide image in view while reading the reply. The only UI
-    # operation here is a scroll, and only if the composer hides part of it.
-    for _ in range(16):
-        box=page.evaluate("""() => {
-          const pic=[...document.images].filter(im=>im.complete && im.naturalHeight>0 &&
-            Math.abs(im.naturalWidth/im.naturalHeight-2.53)<.08 &&
-            im.getBoundingClientRect().width>220).at(-1)
-          if(!pic)return null
-          const r=pic.getBoundingClientRect()
-          if(r.top<86 || r.bottom>innerHeight-134)
-            pic.scrollIntoView({block:'center',behavior:'smooth'})
-          return [Math.round(r.width),Math.round(r.height)]
-        }""")
-        if box:return box
-        page.wait_for_timeout(125)
-    return None
-def view_reading(page,answer):
-    # Frame the actual final text even if Harness has scrolled to an image.
-    # Read only text positions. Never edit the assistant's message or its DOM.
-    prose=re.sub(r'!\[[^\]]*\]\([^)]*\)','',answer)
-    prose=re.sub(r'\[([^\]]+)\]\([^)]*\)',r'\1',prose)
-    prose=re.sub(r'(?m)^\s*(?:\d+[.)、]|[-*])\s*','',prose)
-    locate=r"""answer => {
-      const root=[...document.querySelectorAll('[data-conversation-session]')].find(x=>x.getBoundingClientRect().width)
-      if(!root)return null
-      const norm=s=>s.toLowerCase().replace(/[^0-9a-z\u4e00-\u9fff]/g,'')
-      const text=norm(answer)
-      if(text.length<14)return null
-      const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[]
-      let shown='',node
-      while((node=walk.nextNode())){
-        const s=norm(node.textContent)
-        if(!s||!node.parentElement?.getClientRects().length)continue
-        const range=document.createRange()
-        range.selectNodeContents(node)
-        const rect=range.getBoundingClientRect()
-        if(rect.height<1||rect.width<1)continue
-        nodes.push({at:shown.length,top:rect.top,bottom:rect.bottom})
-        shown+=s
-      }
-      const a=shown.lastIndexOf(text.slice(0,14)),b=shown.lastIndexOf(text.slice(-12))
-      if(a<0)return null
-      const first=nodes.findLast(n=>n.at<=a)
-      const last=b<a?first:nodes.findLast(n=>n.at<=b+11)
-      return [Math.round(first.top),Math.round(last.bottom)]
-    }"""
-    page.wait_for_timeout(900)
-    pos=page.evaluate(locate,prose)
-    for _ in range(2):
-        if not pos or (pos[0]>=82 and pos[1]<=512):break
-        page.mouse.move(420,288)
-        page.mouse.wheel(0,pos[0]-96)
-        page.wait_for_timeout(650)
-        pos=page.evaluate(locate,prose)
+READ_STAGES=('preview','suggestion','configured','explained','answered','styled','summarized')
+READER=(here/'read-turn.js').read_text()
+def read_through(page,index,prompt,event,speed=30,hold=1,prompt_seconds=3.4,end_seconds=None):
+    # Start from the user bubble, including collapsed process and inline figures.
+    turn=index+1
+    def phase(name):
+        return page.evaluate(READER,dict(prompt=prompt,phase=name,speed=speed))
     page.mouse.move(14,60)
-    return pos
+    page.wait_for_timeout(850)
+    for _ in range(6):
+        start=phase('position')
+        if start and start['promptVisible']:break
+        page.wait_for_timeout(350)
+    else:raise RuntimeError('Cannot locate the current question in turn '+str(turn))
+    event(f'Read {turn} prompt')
+    page.wait_for_timeout(round(hold*1000*prompt_seconds))
+    start=phase('check')
+    if not start or not start['promptVisible']:start=phase('position')
+    if not start or not start['promptVisible']:raise RuntimeError('Question moved before scrolling')
+    event(f'Read {turn} scrolling')
+    end=phase('read')
+    if not end or end['remaining']>1:raise RuntimeError('Read-through did not reach the end of turn '+str(turn))
+    event(f'Read {turn} bottom')
+    if end_seconds is None:end_seconds=7.2 if turn==7 else 4.4
+    page.wait_for_timeout(round(hold*1000*end_seconds))
+    final=phase('check')
+    if not final or final['remaining']>1 or not final['tailVisible']:
+        raise RuntimeError('Last lines not visible in turn '+str(turn))
+    event(f'Read {turn} complete')
+    return dict(turn=turn,speed=speed,start=start,end=end,final=final,
+                startVisible=start['promptVisible'],endVisible=final['tailVisible'])
 
 def set_max(page):
     trigger=page.locator('button[aria-haspopup="menu"]:visible').filter(has_text=re.compile('DeepSeek.*Flash',re.I)).last
@@ -206,9 +180,11 @@ def film(page,chrome,matlab,sid):
         sid=begin_session(page,sid,event)
         claim_start=time.monotonic()
         t=now()
-        write(root/'state/start.json',dict(id=sid,name=take.name,issued=t,deadline=t+20000,expires=t+1170000))
-        last=None;focus=None;preview=None;reading_bounds={}
-        while time.monotonic()-ts<1175:
+        write(root/'state/start.json',dict(id=sid,name=take.name,issued=t,deadline=t+20000,expires=t+1500000))
+        last=None;focus=None;preview=None;readings=[]
+        shot=read(take/'shot.json')
+        prompts=shot['prompts']
+        while time.monotonic()-ts<1515:
             if recorder.poll()!=None:raise RuntimeError('Screen recorder ended before the take')
             if (state/'focus.json').exists():
                 cmd=read(state/'focus.json')
@@ -226,22 +202,16 @@ def film(page,chrome,matlab,sid):
                         assert set_max(page)
                         event('High to Max in Harness')
                         write(state/'max.json',dict(selected=True))
-                    if s['stage']=='preview':
-                        page.wait_for_timeout(500)
-                        preview=view_native(page)
-                        if preview:event('Native curves in chat')
-                    if s['stage'] in ('explained','answered','summarized'):
-                        name={'explained':'Reading','answered':'Followup','summarized':'Literature'}[s['stage']]
-                        bounds=view_reading(page,read(take/'Results'/(name+'.json'))['answer'])
-                        reading_bounds[name]=bounds
-                        if bounds:
-                            event(name+' positioned')
-                            if bounds[1]>517:
-                                page.wait_for_timeout(6800)
-                                page.mouse.move(460,325)
-                                page.mouse.wheel(0,min(bounds[1]-486,310))
-                                page.mouse.move(14,60)
-                                event(name+' continued')
+                    if s['stage'] in READ_STAGES:
+                        i=s['index']
+                        assert i==len(readings) and s['stage']==READ_STAGES[i]
+                        info=read_through(page,i,prompts[i],event,speed=shot['read_pixels_per_second'],
+                            prompt_seconds=shot['prompt_hold_seconds'],
+                            end_seconds=shot['final_hold_seconds' if i==6 else 'between_replies_seconds'])
+                        readings.append(info)
+                        if not i:preview=info['start']['native'] or info['end']['native']
+                        write(out/'ReadThrough.json',readings)
+                        write(state/('read-'+str(i+1)+'.json'),info)
                 if s['stage']=='done':break
                 if s['stage']=='failed':
                     detail=s['detail']
@@ -296,7 +266,13 @@ def film(page,chrome,matlab,sid):
     assert lit['answer'].strip() and isinstance(lit['calls'],list) and isinstance(lit['checked'],list)
     assert all(c['tool'] in ('web_search','web_fetch','verify_papers') and isinstance(c['success'],bool)
                for c in lit['calls'])
+    assert len(readings)==7
     seq=[label for _,label in events]
+    for i in range(1,8):
+        assert seq.index(f'Read {i} prompt') < seq.index(f'Read {i} scrolling') < seq.index(f'Read {i} bottom') < seq.index(f'Read {i} complete')
+        if i<7:assert seq.index(f'Read {i} complete') < seq.index(f'Step {i+1} opening')
+    assert seq.index('Read 3 complete') < seq.index('Step 3 editing')
+    assert seq.index('Read 4 complete') < seq.index('Step 5 effort')
     # Fast collection can pass between two UI polls. Verify the actual
     # operations on the same job, without relying on a transient label.
     execution=read(results/'Execution.json')
@@ -324,7 +300,7 @@ def film(page,chrome,matlab,sid):
     assert check['default_kyr']==1 and source['step_kyr']==4 and source['aligned_rows']==501
     assert data['parameters']['max_period']==256 and data['review']['proposed']['max_period']==128
     write(out/'Verified.json',dict(turns=7,final_points=1,executed_by=executed_by,efforts=[r['effort'] for r in turns],
-          literature_calls=lit['calls'],crossref_records=len(lit['checked']),reading_bounds=reading_bounds,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
+          literature_calls=lit['calls'],crossref_records=len(lit['checked']),read_through_count=len(readings),native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
           source=source,points=2,tip_modes=clicked['tip_modes'],second_image=follow['image_in_tool_result'],model=reading['model'],image_in_tool_result=reading['image_in_tool_result']))
     print('Seven turns, result source, Max, A only, full phase and final answer verified. Image block:',reading['image_in_tool_result'],flush=True)
 def run():

@@ -33,6 +33,8 @@ Bands.json 统计 18–24、36–46 和 80–120 kyr 各频带中 period ≤ COI
 
 ## 录制
 
+7D 沿用 [7C](https://github.com/CinnabarCHU/Hypercinnabar/tree/ab873442074d092fbae08ca124dd8aaedda99112/release/wtc-studio) 的七条提问和计算设置。每轮完成后，控制器将当前用户消息定位到对话上沿，停留 3.4 秒，再以每秒约 30 像素向下滚动。首图完整进入视野时额外停留 2 秒。到达底部后停留 4.4 秒，第七轮停留 7.2 秒。确认末行高于输入框后，脚本才会继续。第三轮在读完后修改参数，第五轮包含切换 Max 和选点。ReadThrough.json 记录显示范围，Timing.json 标出每段起点和滚动起止。首段从片头开始，其余各段从对应的 opening 开始。上述操作只控制展示，不向模型提供录制信息。
+
 DeepSeek Harness Web 在独立 Chrome 窗口中运行，正文 16 px。脚本经会话输入框提交七条请求，第三轮仅编辑，第四轮由会话触发执行，第四、五轮分别读入原图和标记图。Timeseries 保留在 720p 的主菜单，Bivariate 移到 More。没有开启 Finder 或 MATLAB 主桌面。公开输出仅含演示的可见画面、示例分析结果、核验摘要、采样建议和读图回答，不上传用户配置或完整会话日志。
 
 [六轮双标记版本](https://github.com/CinnabarCHU/Hypercinnabar/tree/aa0e35e3f999d348b76f9dfe102d91dce7eb2189/release/wtc-studio)、[4 kyr 四轮版本](https://github.com/CinnabarCHU/Hypercinnabar/tree/e92d498c3caa0b25bc6f59c4192a7d0cd000ae60/release/wtc-studio) 和先前的 [1 kyr 样例实录代码](https://github.com/CinnabarCHU/Hypercinnabar/tree/33340e644228a352863d537bf8f5ef26cc21e249/release/wtc-studio) 另行保留。旧版石笋与 LR04 的 1080p 录制和源文件可按 [cb4ea783](https://github.com/CinnabarCHU/Hypercinnabar/tree/cb4ea783c12e7e4deb2fb78e921fc37ca3f11a20/release/wtc-studio) 追溯。上一个 720p 版本为 [9ac2d89f](https://github.com/CinnabarCHU/Hypercinnabar/tree/9ac2d89f307c0fde4470c28349f0065dbefb5ef5/release/wtc-studio)。
