@@ -55,7 +55,7 @@ end
 for ctrl=reshape(findall(main,'Type','uicontrol','Style','popupmenu'),1,[])
     units=ctrl.Units; ctrl.Units='normalized'; pos=ctrl.Position;
     if pos(2)>.8 && pos(1)>.50 && pos(3)<.4
-        if pos(1)>.79,pos([1 3])=[.797 .175];else,pos([1 3])=[.515 .26];end
+        if pos(1)>.79,pos([1 3])=[.797 .175];else,pos([1 3])=[.467 .31];end
         ctrl.Position=pos;
     end
     ctrl.Units=units;

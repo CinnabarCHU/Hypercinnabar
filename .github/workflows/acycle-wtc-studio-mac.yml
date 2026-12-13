@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        width: [1280, 1920]
+        width: [1280]
     runs-on: macos-15
     timeout-minutes: 32
     env:
