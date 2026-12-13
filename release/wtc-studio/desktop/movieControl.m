@@ -107,6 +107,7 @@ end
     function showResult(data)
         % The aligned panels share one figure in the Acycle column.
         figure(data.cache.figwave); drawnow;
+        verifyPeriodWindow(data.cache.figwave,data.params);
     end
     function waitFor(seconds)
         t0=tic;

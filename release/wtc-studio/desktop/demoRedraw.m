@@ -4,6 +4,7 @@ function h=demoRedraw(h,p)
 [box,small]=studioColumn();
 if isfield(h,'figwave')&&isgraphics(h.figwave,'figure')
     f=h.figwave;
+    if isappdata(f,'AgeLink'),rmappdata(f,'AgeLink');end
     clf(f);
 else
     f=figure('Visible','off','MenuBar','none','ToolBar','none','NumberTitle','off',...
@@ -31,10 +32,15 @@ w=map(h.Rsq,[0 1],h.wtcsig,h.Rsq>=p.phase_threshold,r(4,:),'AcycleWTCGrid',...
     'WTC   |   Wavelet coherence (R^2)',0:.2:1);
 x.XTickLabel={};
 xlabel(w,'Age (ka)','FontSize',fs+1);
-if p.plot_series, linkaxes([a b x w],'x');else, linkaxes([x w],'x');end
-xlim(w,bounds);
+% Only the Age limits are shared. Re-autoscaling period to include the
+% tiny COI endpoints would squeeze the measured spectrum into a strip.
+if p.plot_series, shared=[a b x w];else, shared=[x w];end
+set(shared,'XLim',bounds,'XLimMode','manual');
+setappdata(f,'AgeLink',linkprop(shared,'XLim'));
 colormap(f,feval(char(p.palette),256));
+set([x w],'YLim',log2([p.min_period p.max_period]),'YLimMode','manual');
 drawnow;
+verifyPeriodWindow(f,p);
 
     function ax=panel(dim)
         pos=[left dim(1) width dim(2)];
@@ -78,7 +84,9 @@ drawnow;
         end
         if p.coi
             tt=[t([1 1])-h.dt*.5;t;t([end end])+h.dt*.5];
+            % Clip the shading polygon to the display limits, never the cached COI.
             shade=[per(end);per(1);h.coi(:);per(1);per(end)];
+            shade=max(p.min_period,min(p.max_period,shade));
             fill(ax,tt,log2(shade),'w','FaceAlpha',.35,'EdgeColor','none');
         end
         if p.significance

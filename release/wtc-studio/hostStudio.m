@@ -10,7 +10,8 @@ unit=get(groot,'Units');set(groot,'Units','pixels');disp(get(groot,'ScreenSize')
 set(main,'Units','pixels','OuterPosition',box);
 ctx=acgui.state(main);
 set(ctx.listbox_acmain,'FontUnits','points','FontSize',17-3*small);
-set(ctx.edit_acfigmain_dir,'FontUnits','points','FontSize',13-2*small);
+set(ctx.edit_acfigmain_dir,'FontUnits','points','FontSize',13-3*small);
+if small,compactControls(main);end
 drawnow;
 last='';
 request=fullfile(state,'focus.json');
@@ -36,6 +37,31 @@ disp('WTC: matrix unchanged and four point IDs verified.')
 reportBoth(d);
 end
 
+function compactControls(main)
+% At 480 px MATLAB truncates even File/Edit. Keep every menu and callback,
+% putting secondary groups under More in this recording-only window.
+items=findall(main,'-depth',1,'Type','uimenu');
+groups={'Basic Series','Math','Univariate','Multivariate','Timeseries'};
+more=[];
+for k=1:numel(groups)
+    for n=1:numel(items)
+        item=items(n);
+        if isequal(item.Parent,main)&&strcmpi(strtrim(strrep(item.Text,'&','')),groups{k})
+            if isempty(more),more=uimenu(main,'Text','More');end
+            item.Parent=more;
+        end
+    end
+end
+for ctrl=reshape(findall(main,'Type','uicontrol','Style','popupmenu'),1,[])
+    units=ctrl.Units; ctrl.Units='normalized'; pos=ctrl.Position;
+    if pos(2)>.8 && pos(1)>.50 && pos(3)<.4
+        if pos(1)>.79,pos([1 3])=[.797 .175];else,pos([1 3])=[.515 .26];end
+        ctrl.Position=pos;
+    end
+    ctrl.Units=units;
+end
+end
+
 function stageFigures(main,show)
 pending=getappdata(main,'PendingWTC');
 data=getappdata(main,'ActiveWTC');
@@ -53,6 +79,7 @@ end
 function reportBoth(d)
 % Compare precisely the same four cells. No recomputing transforms or reading pixels.
 h=d.cache;
+verifyPeriodWindow(h.figwave,d.params);
 x=findall(h.figwave,'Type','axes','Tag','AcycleXWTGrid');
 w=findall(h.figwave,'Type','axes','Tag','AcycleWTCGrid');
 assert(isscalar(x)&&isscalar(w)&&isequal(x.XLim,w.XLim)&&isequal(x.YLim,w.YLim));

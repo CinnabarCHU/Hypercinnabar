@@ -228,8 +228,10 @@ result.band_kyr=band;result.n=numel(age);
 result.window=d.window;result.figure=wtc.Number;result.visible=strcmp(wtc.Visible,'on');
 result.arrows=d.params.arrows;result.min_period=d.params.min_period;result.max_period=d.params.max_period;
 first=d.review.series_1;second=d.review.series_2;parameters=d.params;points=result.points;
+verifyPeriodWindow(wtc,d.params);
 print(wtc,fullfile(out,'WTC.svg'),'-dsvg','-painters');
 print(wtc,fullfile(out,'WTC.png'),'-dpng','-r150');
+verifyPeriodWindow(wtc,d.params);
 save(fullfile(out,'WTC.mat'),'R2','age','period','phase','coi','ratio95','band','first','second','parameters','points','-v7');
 end
 
