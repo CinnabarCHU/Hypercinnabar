@@ -25,6 +25,7 @@ def validate(a):
     allowed={'action','show_result'}
     if action!='export':allowed.update(('min_period','max_period','arrows','coi','significance','palette','phase_threshold'))
     if action=='run':allowed.update(('dataset','review','monte_carlo','scale_step','padding'))
+    if action=='restyle':allowed.add('full_phase')
     if set(a)-allowed:raise ValueError('Invalid options for this operation')
     for k,lo,hi in [('monte_carlo',30,2000),('phase_threshold',0,1),('scale_step',.05,.2)]:
         if k in a and (type(a[k]) not in (float,int) or not lo<=a[k]<=hi):raise ValueError('Invalid '+k)
@@ -33,7 +34,7 @@ def validate(a):
         if k in a and (type(a[k]) not in (int,float) or not 3<=a[k]<=256):raise ValueError('Periods must be in [3,256] kyr')
     if a.get('min_period',0)>=a.get('max_period',257):raise ValueError('Invalid period range')
     if a.get('palette','parula') not in ('parula','jet','turbo','gray','hot','cool'):raise ValueError('Unsupported palette')
-    for k in ('arrows','coi','significance','review','show_result','padding'):
+    for k in ('arrows','coi','significance','review','show_result','padding','full_phase'):
         if k in a and type(a[k]) is not bool:raise ValueError('Boolean expected for '+k)
     return a
 def alive(pid):
@@ -173,7 +174,8 @@ def deliver(cfg,ws,a,prep,record,run):
         f=Path(v)
         if not f.is_file() or f.stat().st_size<256 or f.is_symlink():raise RuntimeError('Missing WTC.'+k)
     if b'<svg' not in Path(files['svg']).read_bytes()[:4096]:raise ValueError('SVG validation failed')
-    record['control_source']='WTC recording script with the MATLAB Run button callback'
+    record['control_source']={'points':'Current WTC figure after two live selections',
+        'restyle':'Repaint of the matched WTC and XWT caches'}.get(a['action'],'WTC recording script with the MATLAB Run button callback')
     if record.get('points'):
         import csv
         table_file=out/'WTC.csv'

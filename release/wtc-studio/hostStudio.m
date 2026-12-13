@@ -32,9 +32,9 @@ end
 assert(isfile(fullfile(state,'passed')),'Studio did not finish.');
 d=getappdata(main,'ActiveWTC');
 assert(isequaln(getappdata(main,'WTCOriginalMatrix'),d.cache.Rsq));
-assert(strcmp(d.dataset,'lr04_etp') && isempty(getappdata(d.cache.figwave,'PickedWTC')))
+assert(strcmp(d.dataset,'lr04_etp') && size(getappdata(d.cache.figwave,'PickedWTC'),1)==2)
 assert(isequaln(getappdata(main,'XWTOriginalMatrix'),d.cache.Wxy));
-disp('Unmarked LR04/ETP spectra verified.')
+disp('LR04/ETP spectra and two selections preserved.')
 reportBoth(d);
 end
 
@@ -78,18 +78,25 @@ drawnow;
 end
 
 function reportBoth(d)
-% Verify the shared axes and the unmarked first figure.
+% Verify the shared axes and the final phase display.
 h=d.cache;
 verifyPeriodWindow(h.figwave,d.params);
 x=findall(h.figwave,'Type','axes','Tag','AcycleXWTGrid');
 w=findall(h.figwave,'Type','axes','Tag','AcycleWTCGrid');
 assert(isscalar(x)&&isscalar(w)&&isequal(x.XLim,w.XLim)&&isequal(x.YLim,w.YLim));
 assert(max(abs(x.Position([1 3])-w.Position([1 3])))<.001);
-assert(isempty(findall(x,'Tag','PickedXWT')) && isempty(findall(w,'Tag','PickedWTC')));
+assert(numel(findall(x,'Tag','PickedXWT'))==4 && numel(findall(w,'Tag','PickedWTC'))==4);
+assert(~d.params.significance && d.params.arrows && d.params.full_phase && d.params.coi);
+assert(strcmp(d.params.palette,'turbo') && d.params.phase_threshold==0);
+assert(isempty(findall(x,'Type','contour')) && isempty(findall(w,'Type','contour')));
+for ax=[x w]
+    info=getappdata(ax,'PhaseSamples');
+    assert(info.drawn==info.rows*info.columns && info.below_065>0);
+end
 assert(d.params.min_period==8 && d.params.max_period==256 && h.dt==4);
 assert(all(ismember([3 8],x.YTick)) && all(ismember([3 8],w.YTick)));
 assert(isequal(x.XLim,[0 2000]) && isequal(h.t(:),(0:4:2000)'));
 assert(isequaln(get(findall(x,'Type','image'),'CData'),log2(abs(h.Wxy/(h.sigmax*h.sigmay)))));
 assert(isequaln(get(findall(w,'Type','image'),'CData'),h.Rsq));
-disp('Balanced spectra, zero marked points, 501 matched ages verified.')
+disp('Balanced spectra, two marked points, 501 matched ages verified.')
 end

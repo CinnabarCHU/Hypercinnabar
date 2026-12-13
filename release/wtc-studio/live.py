@@ -1,5 +1,5 @@
 """Run the official DSH Web client in a dedicated macOS app window.
-All requests, drafts and tool results use the real four-turn Studio preset.
+All requests, drafts and tool results use the real six-turn Studio preset.
 """
 import hashlib,os,re,sys,subprocess as sp,json,time,shutil,signal,contextlib
 from pathlib import Path
@@ -183,7 +183,7 @@ def film(page,chrome,matlab,sid):
         claim_start=time.monotonic()
         t=now()
         write(root/'state/start.json',dict(id=sid,name=take.name,issued=t,deadline=t+20000,expires=t+900000))
-        last=None;focus=None;preview=None;reading_bounds=None
+        last=None;focus=None;preview=None;reading_bounds={}
         while time.monotonic()-ts<905:
             if recorder.poll()!=None:raise RuntimeError('Screen recorder ended before the take')
             if (state/'focus.json').exists():
@@ -202,9 +202,11 @@ def film(page,chrome,matlab,sid):
                         page.wait_for_timeout(500)
                         preview=view_native(page)
                         if preview:event('Native curves in chat')
-                    if s['stage']=='working' and s['index']==4:
-                        reading_bounds=view_reading(page,read(take/'Results/Reading.json')['answer'])
-                        if reading_bounds:event('Reading positioned')
+                    if s['stage'] in ('explained','answered'):
+                        name={'explained':'Reading','answered':'Followup'}[s['stage']]
+                        bounds=view_reading(page,read(take/'Results'/(name+'.json'))['answer'])
+                        reading_bounds[name]=bounds
+                        if bounds:event(name+' positioned')
                 if s['stage']=='done':break
                 if s['stage']=='failed':
                     detail=s['detail']
@@ -216,24 +218,41 @@ def film(page,chrome,matlab,sid):
     finally:
         stop(recorder)
         write(out/'Timing.json',events)
-        for name in ('Native.png','Native.json','Sampling.json'):
-            src=take/'Results'/name
+        # Keep only the named public figures, numerical products and replies.
+        results=take/'Results'
+        for name in ('Native.png','Native.json','Sampling.json','Reading.json','Followup.json',
+                     'Style.json','Bands.json','Clicks.json'):
+            src=results/name
             if src.is_file():shutil.copyfile(src,out/name)
-        # Keep earlier deliverables if a later turn fails.
-        if (take/'Results/01_WTC.json').exists():
-            for ext in ['png','svg','mat','json']:
-                src=take/'Results'/('01_WTC.'+ext)
-                if src.is_file():shutil.copyfile(src,out/('WTC.'+ext))
-            if (take/'Results/Bands.json').exists():
-                shutil.copyfile(take/'Results/Bands.json',out/'Bands.json')
+        for stem,label in [('01_WTC','WTC'),('02_AB','Marked'),('03_Turbo','Turbo')]:
+            for ext in ['png','svg','mat','json','csv']:
+                src=results/(stem+'.'+ext)
+                if src.is_file():shutil.copyfile(src,out/(label+'.'+ext))
     results=take/'Results'
     data=read(results/'01_WTC.json')
     reading=read(results/'Reading.json')
     assert data.get('analysis_id') and not data.get('points')
     assert reading['analysis_id']==data['analysis_id'] and reading['answer'].strip()
     assert hashlib.sha256((results/'01_WTC.png').read_bytes()).hexdigest()==reading['image_sha256']
-    assert (take/'steps.log').read_text().count('Completed turn ')==4
-    shutil.copyfile(results/'Reading.json',out/'Reading.json')
+    assert (take/'steps.log').read_text().count('Completed turn ')==6
+    marked=read(results/'02_AB.json')
+    final=read(results/'03_Turbo.json')
+    clicked=read(results/'Clicks.json')
+    follow=read(results/'Followup.json')
+    assert reading['image_in_tool_result'] and follow['image_in_tool_result']
+    for name,stem in [('Followup','02_AB'),('Style','03_Turbo')]:
+        msg=read(results/(name+'.json'))
+        assert msg['analysis_id']==data['analysis_id'] and msg['answer'].strip()
+        assert msg['image_sha256']==hashlib.sha256((results/(stem+'.png')).read_bytes()).hexdigest()
+    assert clicked['targets_ka_kyr']==[[1000,128],[1250,41]] and len(clicked['tip_modes'])==2
+    assert len(marked['points'])==2 and marked['points']==clicked['points']==final['points']
+    assert marked['parameters']==data['parameters'] and final['analysis_id']==marked['analysis_id']==data['analysis_id']
+    style=final['parameters']
+    assert style['arrows'] and style['full_phase'] and style['phase_threshold']==0 and style['coi']
+    assert not style['significance'] and style['palette']=='turbo'
+    for curve in ('xwt','wtc'):
+        show=final['display_checks'][curve]
+        assert show['drawn']==show['columns']*show['rows'] and show['below_065']>0
     source=read(take/'source.json')
     native=read(results/'Native.json')
     check=read(results/'Sampling.json')
@@ -241,9 +260,9 @@ def film(page,chrome,matlab,sid):
     assert native['sha256']==hashlib.sha256((results/'Native.png').read_bytes()).hexdigest()
     assert check['default_kyr']==1 and source['step_kyr']==4 and source['aligned_rows']==501
     assert data['parameters']['max_period']==256 and data['review']['proposed']['max_period']==128
-    write(out/'Verified.json',dict(turns=4,reading_bounds=reading_bounds,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
-          source=source,points=0,model=reading['model'],image_in_tool_result=reading['image_in_tool_result']))
-    print('Four turns, 4 kyr WTC, matching image, image block:',reading['image_in_tool_result'],flush=True)
+    write(out/'Verified.json',dict(turns=6,reading_bounds=reading_bounds,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
+          source=source,points=2,tip_modes=clicked['tip_modes'],second_image=follow['image_in_tool_result'],model=reading['model'],image_in_tool_result=reading['image_in_tool_result']))
+    print('Six turns, two WTC selections and full phase fields verified. Image block:',reading['image_in_tool_result'],flush=True)
 def run():
     key=os.environ.pop('DEEPSEEK_API_KEY','')
     assert key, 'No configured DeepSeek test key'

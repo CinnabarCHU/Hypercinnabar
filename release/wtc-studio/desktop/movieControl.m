@@ -48,6 +48,57 @@ switch q.action
         showResult(d);
         waitFor(2.8);
         result=struct('manual_callback',true,'job',q.job);
+    case 'movie_mark'
+        d=active(); wtc=d.cache.figwave;
+        showResult(d); waitFor(1);
+        ax=findall(wtc,'Type','axes','Tag','AcycleWTCGrid');
+        assert(isscalar(ax) && isempty(getappdata(wtc,'PickedWTC')), ...
+            'Expected one new, unmarked grid.');
+        ages=[1000 1250]; periods=[128 41];
+        prev=[460 log2(38)];
+        modes=cell(1,2);
+        tipCleanup=onCleanup(@()liveTip(wtc,'hide')); %#ok<NASGU>
+        for k=1:2
+            [~,idx]=min(abs(log2(d.cache.period)-log2(periods(k))));
+            [~,it]=min(abs(d.cache.t-ages(k)));
+            target=[ages(k) log2(periods(k))];
+            set(wtc,'Name',sprintf('Acycle  |  WTC   |   %s    ·    target  %d ka  /  %d kyr', ...
+                char(64+k),ages(k),periods(k)));
+            pointCue(ax,prev,target);
+            demoPick(wtc,'add',ages(k),log2(periods(k)));
+            pts=getappdata(wtc,'PickedWTC');
+            assert(size(pts,1)==k && pts(k,1)==it && pts(k,2)==idx,...
+                'Unexpected time or scale at point %d.',k);
+            readout=getappdata(wtc,'LiveReadout');
+            assert(~isempty(readout)&&isgraphics(readout.handle)&&...
+                strcmp(readout.point.id,char(64+k))&&readout.point.age_ka==d.cache.t(it)&&...
+                isequaln(readout.point.R2,d.cache.Rsq(idx,pts(k,1))),'Readout does not match the selected grid.');
+            modes{k}=readout.mode;
+            prev=target;
+            waitFor(max(1,min(9,cfg.tip_hold_seconds))/speed);
+            liveTip(wtc,'hide');drawnow;
+        end
+        set(wtc,'Name','Acycle  |  LR04 × La04 ETP    ·    A + B');
+        result=demoEvidence(wtc,d);
+        result.tip_modes=modes;
+        result.targets_ka_kyr=[ages(:),periods(:)];
+        assert(result.selection_count==2 && numel(findall(ax,'Tag','PickedWTC'))==4, ...
+            'Expected two visible points.');
+        waitFor(2);
+    case 'movie_show'
+        d=active();
+        assert(size(getappdata(d.cache.figwave,'PickedWTC'),1)==2 && ...
+            d.params.min_period==8 && d.params.max_period==256 && d.params.arrows && ...
+            d.params.full_phase && ~d.params.significance && d.params.coi && ...
+            strcmp(d.params.palette,'turbo') && ...
+            isequaln(d.cache.Rsq,getappdata(main,'WTCOriginalMatrix')) && ...
+            isequaln(d.cache.Wxy,getappdata(main,'XWTOriginalMatrix')) && ...
+            numel(findall(d.cache.figwave,'Tag','PickedXWT'))==4 && ...
+            numel(findall(d.cache.figwave,'Tag','PickedWTC'))==4,...
+            'Redraw did not preserve the original matrix and both marks.');
+        showResult(d);
+        set(d.cache.figwave,'Name','Acycle  |  LR04 × La04 ETP   ·   Full phase field');
+        result=struct('job',q.job,'verified',true);
     otherwise
         error('Unknown recording action.');
 end
@@ -83,5 +134,21 @@ end
         end
         waitFor(.65); ctrl.BackgroundColor=old;
         assert(strcmp(ctrl.String,str),'Input control did not retain the new value.');
+    end
+    function pointCue(ax,from,to)
+        % Both marker layers are local to the plot and deleted before export.
+        outer=line(ax,from(1),from(2),'Tag','RecordingCue','LineStyle','none',...
+            'Marker','o','MarkerSize',16,'Color',[.05 .13 .22],'LineWidth',4,'HitTest','off');
+        inner=line(ax,from(1),from(2),'Tag','RecordingCue','LineStyle','none',...
+            'Marker','o','MarkerSize',16,'Color','w','LineWidth',2,'HitTest','off');
+        cleanup=onCleanup(@()delete(findall(ax,'Tag','RecordingCue'))); %#ok<NASGU>
+        for u=linspace(0,1,19)
+            v=from+(to-from)*(u*u*(3-2*u));
+            set([outer inner],'XData',v(1),'YData',v(2));
+            waitFor(.032);
+        end
+        for radius=[19 23 27 24 20 16 12 9]
+            set([outer inner],'MarkerSize',radius);waitFor(.037);
+        end
     end
 end

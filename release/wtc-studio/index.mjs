@@ -1,4 +1,4 @@
-/** Scoped DeepSeek Harness plugin for one explicitly started, four-message take. */
+/** Scoped DeepSeek Harness plugin for one explicitly started, six-message take. */
 import {createHash,randomUUID} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,writeFileSync,renameSync,rmSync,copyFileSync,appendFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -15,16 +15,18 @@ function save(path,obj){
 }
 const digest=v=>createHash('sha256').update(v).digest('hex')
 const owner=a=>digest(String(a.session?.id??a.id))
-const actions=['examples','check','run','interpret']
-const labels=['截取样例并显示原始曲线','检查 WTC 输入','按确认的间隔对齐并运行','解读 WTC']
+const actions=['examples','check','run','interpret','points','restyle']
+const labels=['截取样例并显示原始曲线','检查 WTC 输入','按确认的间隔对齐并运行','解读两幅谱图','解读 A 与 B','更新配色和相位箭头']
 const prompt=[
  '你是 Acycle WTC LIVE 的科研助手。每次按当前请求调用 acycle_wtc_demo 一次，再根据工具返回用中文回答。每轮独立结束，不预演下一步。仅对“准备”用 ready。',
  '读取和展示样例时用 examples。简述区间和各自样本量，说明两条曲线共用年龄轴、仍按原始采样。将 presentation.display_markdown 中的图片作为独立一段放在回答末尾，确保可以在聊天里直接看到曲线。',
  '第一次收到做 WTC 的要求时调用 check，检查原始采样。若返回 needs_interval，说明实际间距及为何必须先统一网格，说明默认的插值方法和间隔，最后用一句自然的问句请用户确认间隔。等用户回答再执行。',
  '只有用户指定了插值间隔才用 run。工具会按本轮确认的间隔处理原始序列并打开参数窗，录制脚本在参数窗执行手动调整和 Run by myself 回调。结果返回后简述实际间隔、样本数和周期范围，保留 presentation.display_markdown 中的结果图和附件。等用户问到时再解读。',
- '用户请你解释 WTC 时用 interpret，结合这次运算的图和分带统计解读。以最下方的 WTC 面板为准。直接用图上周期范围（kyr）称呼各频带，比较各年龄段的实测统计，不推断物理成因。用一小段描述一个频带，先说明最突出的一带。读图回复只写中文段落，无需重复附图、文件或链接。如果没有收到可读的图片请说明只用了统计量。',
- '年龄向右变老，演化过程从右往左读。黄色表示较高相干，黑色曲线是逐点 95% 显著性等值线，左右浅色区有边缘效应。统计比例以影响锥内有效时频格点为分母，不能解读为持续时间或全图显著性。注意 LR04 年代使用过天文调谐。',
- '前三次回复各用两三句，解读分三四个短段，限 260 个汉字。使用简洁的中文。不要在正文中显示文件路径、内部键名、日志或推理草稿。'
+ '用户问两张图合起来说明什么时调用 interpret。面向第一次看这种图的人，用白话讲清中间的共同功率 XWT 和下方的相干 WTC 各能说明什么，结合一两处实际结构说明共同的科学含义。先讲全图能直接支持的总体结论，不展开事件定年。不要堆砌数字。',
+ '用户追问图中标记时调用 points。工具提供当前图、实际读数、同龄邻近频率与频带统计。先核实提问中的观察，区分单个落点与整条频带。再考虑这段年龄范围内有什么值得研究的科学问题。可以提出有依据的解释或假设，区分证据和推测，避免把视觉边界当成精确定年。',
+ '两次解释只回文字，各两三个短段，不重复附图。若没有收到可读的图，请说明只用了统计。年龄向右变老，两幅图的色标各自独立。黑线是逐点 95% 等值线，浅色边缘须谨慎。比例以有效时频格点为分母。相干无法单独证明因果关系，LR04 年代用过天文调谐。',
+ '用户要求调整配色与箭头时用 restyle，保留结果图和附件。依据实际修改简述效果，并提醒读者如何看待低相干区箭头。',
+ '前三轮和改图回复各用两三句，两次科学解释每次不超过 230 个汉字。请用简明中文，正文不展示路径、键名、日志或推理草稿。'
 ].join('\n')
 const schema={type:'object',additionalProperties:false,properties:{action:{type:'string',enum:['ready',...actions],description:'按当前请求选择。每一轮只执行一次。'}}}
 const pending=a=>Boolean(a.inbox?.nextTurn?.length||a.inbox?.nextStep?.length)
@@ -62,7 +64,7 @@ function finish(t,err){
  if(t.finished)return
  t.finished=true
  t.cancel.abort()
- const message=err?(err.message||String(err)):'四轮完成。所有结果已保存在本次目录。'
+ const message=err?(err.message||String(err)):'六轮完成。所有结果已保存在本次目录。'
  if(err)save(join(t.dir,'state','STOP'),{at:Date.now()})
  status(t,err?'failed':'done',message)
 }
@@ -80,8 +82,19 @@ function snapshot(t,v,base){
    if(f)copyFileSync(f,join(dir,base+'.'+k))
  }
  save(join(dir,base+'.json'),{action:v.action,analysis_id:v.analysis_id,review:v.review,
-   parameters:v.parameters,points:v.points,median_R2:v.median_R2,coverage95:v.coverage95,
+   parameters:v.parameters,points:v.points,display_checks:v.display_checks,median_R2:v.median_R2,coverage95:v.coverage95,
    time_order:v.time_order,changes:v.R2_change_youngest_minus_oldest,control_source:v.control_source})
+}
+function verifyClicks(t,v){
+ const targets=[[1000,128],[1250,41]]
+ if(v.analysis_id!==t.job||v.selection_count!==2||v.points?.length!==2||
+    targets.some(([x,y],k)=>{
+      const p=v.points[k]
+      return p.id!=='AB'[k]||Math.abs(p.age_ka-x)>2||Math.abs(Math.log2(p.period_kyr/y))>.05001||
+        !Number.isFinite(p.R2)||!Number.isFinite(p.at_100?.R2)||!Number.isFinite(p.xwt_ratio95)
+    }))throw Error('当前选点与本次图像不匹配。')
+ if(t.selection&&v.points.some((p,i)=>['age_ka','period_kyr','R2','phase_deg','ratio95','xwt_ratio95'].some(k=>p[k]!==t.selection.points[i][k])))
+    throw Error('选点读数在导出中发生变化。')
 }
 async function work(t,ctx,exec){
  const signal=AbortSignal.any([exec.signal,t.cancel.signal])
@@ -158,7 +171,51 @@ async function work(t,ctx,exec){
    status(t,'working','读入同次计算的首张原图和影响锥内的分带统计。')
    return {action:'interpret',analysis_id:t.job,figure_attachment:t.figure.image,sha256:t.figure.sha256,
      summary:t.figure.summary,age_axis:'0–2000 ka, older on the right',series:['LR04','La04 ETP'],
-     note:'WTC is the bottom panel. Black contours mark the pointwise 95% threshold. Exclude the pale edges. Age spacing 4 kyr.'}
+     note:'XWT is log2 normalized shared power. WTC is squared coherence. Each plot has its own pointwise 95% contour. Avoid pale edges. Age spacing 4 kyr.'}
+ }
+ if(t.index===4&&t.selection){
+   status(t,'inspect','读取已选网格与对应的两幅谱图。')
+   await bring(t,'matlab')
+   const v=await call({action:'points',include_plot:true})
+   verifyClicks(t,v)
+   if(!v.artifacts?.csv||!v.parameters.significance)throw Error('找不到标记图或采样表。')
+   snapshot(t,v,'02_AB')
+   await bring(t,'chat')
+   const img=await attachOutputs(ctx,{run_id:v.run_id,artifacts:{png:v.artifacts.png}},t.cfg.workspace,exec,{...deliveryConfig(t.cfg),presentOutputs:false})
+   const rec=img.presentation?.images?.[0]
+   if(!rec?.attachment||rec.original_sha256!==digest(readFileSync(join(t.dir,'Results','02_AB.png'))))
+      throw Error('选点图与会话图片不一致。')
+   t.picked={image:rec.attachment,sha256:rec.original_sha256}
+   return {action:'points',analysis_id:t.job,figure_attachment:t.picked.image,sha256:t.picked.sha256,
+     targets_ka_kyr:t.selection.targets_ka_kyr,points:v.points,
+     intervals:v.spectral_summary.bands.filter(b=>b.age_ka[1]-b.age_ka[0]>=1000),
+     note:'Clicks on WTC snap to the nearest age and log-period. at_100 is a separate readout at the scale nearest 100 kyr at that age. Local bands use valid cells within 20 kyr either side. ratio95 > 1 crosses the pointwise threshold. Two indicators in one plot are not independent evidence for a cause.'}
+ }
+ if(t.index===5&&t.picked){
+   status(t,'styling','更新两幅图的配色、等值线和相位显示。')
+   await bring(t,'matlab')
+   const v=await call({action:'restyle',palette:'turbo',significance:false,arrows:true,full_phase:true,
+       phase_threshold:0,coi:true,show_result:true})
+   verifyClicks(t,v)
+   const p=v.parameters
+   if(!p.full_phase||p.significance||!p.arrows||p.phase_threshold!==0||!p.coi||p.palette!=='turbo'||
+      p.min_period!==8||p.max_period!==256||!v.display_checks?.wtc?.drawn||!v.display_checks?.xwt?.drawn)
+      throw Error('全图相位或显示参数未通过核验。')
+   const shown=await call({action:'movie_show',job:t.job})
+   if(!shown.verified||shown.job!==t.job)throw Error('原始矩阵或标记发生变化。')
+   snapshot(t,v,'03_Turbo')
+   status(t,'repainted','已核对原始矩阵、全图相位箭头和两处标记。')
+   await pause(t,2500*t.pace)
+   await bring(t,'chat')
+   const out=await attachOutputs(ctx,v,t.cfg.workspace,exec,deliveryConfig(t.cfg))
+   const rec=out.presentation?.images?.[0]
+   if(!rec?.attachment||rec.original_sha256!==digest(readFileSync(join(t.dir,'Results','03_Turbo.png'))))
+       throw Error('最终图与聊天附件不一致。')
+   t.finalFigure={image:rec.attachment,sha256:rec.original_sha256}
+   return {action:'restyle',analysis_id:t.job,presentation:out.presentation,
+      colormap:p.palette,show_95_contours:p.significance,coi_shading:p.coi,markers:'A, B',
+      phase_arrows:'Across both scalograms, regular display spacing, no significance or coherence mask.',
+      unchanged:'Same original matrices, age limits, period limits and point readouts.'}
  }
  throw Error('本场没有下一步。')
 }
@@ -227,7 +284,9 @@ function recordReading(t,a,before){
  const answer=messageText(reply)
  if(!answer)throw Error('解读轮没有可展示的回答。')
  const model=String(reply?.source?.model??'')
- const id=t.figure.image.attachmentId
+ const current=[t.figure,t.picked,t.finalFigure][t.index-3]
+ const name=['Reading','Followup','Style'][t.index-3]
+ const id=current.image.attachmentId
  const matchingImage=v=>{
     if(!v||typeof v!=='object')return false
     if(v.type==='image'&&v.attachment?.attachmentId===id&&!v.offloaded)return true
@@ -235,15 +294,26 @@ function recordReading(t,a,before){
  }
  const image=events.some(e=>e.type==='tool/result'&&matchingImage(e.data))
  const safe=answer.replace(/https?:\/\/\S+/g,'[链接]').replace(/sk-[\w-]{10,}/g,'[已隐藏]')
- save(join(t.dir,'Results','Reading.json'),{analysis_id:t.job,model:model.slice(0,70),image_sha256:t.figure.sha256,
+ save(join(t.dir,'Results',name+'.json'),{analysis_id:t.job,model:model.slice(0,70),image_sha256:current.sha256,
     image_in_tool_result:image,answer:safe})
 }
 async function direct(t,a){
  status(t,'running','会话已连接。即将发送第一条演示请求。')
  await pause(t,1100)
- if(t.prompts.length!==actions.length)throw Error('本场需要四条请求。')
+ if(t.prompts.length!==actions.length)throw Error('本场需要六条请求。')
  for(t.index=0;t.index<actions.length;t.index++){
    check(t)
+   if(t.index===4){
+     await bring(t,'matlab')
+     status(t,'marking','在 WTC 图上依次点选 A、B 两处。')
+     const v=await bridgeCall(t,{action:'movie_mark',job:t.job})
+     verifyClicks(t,v)
+     if(v.tip_modes?.length!==2||JSON.stringify(v.targets_ka_kyr)!=='[[1000,128],[1250,41]]')
+         throw Error('两处目标和现场读数未全部就绪。')
+     t.selection={analysis_id:t.job,points:v.points,targets_ka_kyr:v.targets_ka_kyr,tip_modes:v.tip_modes}
+     save(join(t.dir,'Results','Clicks.json'),t.selection)
+     status(t,'marked','两处标记已落在当前 WTC 图上。')
+   }
    await bring(t,'chat')
    await pause(t,850*t.pace)
    t.task=null
@@ -251,7 +321,7 @@ async function direct(t,a){
      check(t)
      if(!t.bound()||a.status!=='idle'||pending(a))throw Error('演示会话已有其他消息，已停止自动发送。')
      const msg=attempt===0?t.prompts[t.index]:'请现在调用一次 acycle_wtc_demo，执行 '+actions[t.index]+'，等工具返回后再回答。'
-     status(t,'running',String(t.index+1)+'/4  '+labels[t.index]+(attempt?'（补发工具提示）':''))
+     status(t,'running',String(t.index+1)+'/6  '+labels[t.index]+(attempt?'（补发工具提示）':''))
      const before=await sendThroughComposer(t,a,msg)
      await a.whenIdle()
      check(t)
@@ -267,14 +337,17 @@ async function direct(t,a){
            answer:answer.replace(/https?:\/\/\S+/g,'[链接]').replace(/sk-[\w-]{10,}/g,'[已隐藏]')})
          status(t,'suggestion','等待选择采样间隔。')
        }
-       if(t.index===3)recordReading(t,a,before)
+       if(t.index>=3){
+         recordReading(t,a,before)
+         status(t,['explained','answered','styled'][t.index-3],'本轮回复已完成。')
+       }
        note(t,'Completed turn '+(t.index+1));break
      }
      if(attempt)throw Error('模型没有调用请求的工具，已停止。')
    }
-   if(t.index<actions.length-1)await pause(t,1000*(t.gap+(t.index<2?2:0)))
+   if(t.index<actions.length-1)await pause(t,1000*(t.index>=3?12:t.gap+(t.index<2?2:0)))
  }
- status(t,'working','保留首张合并图与读图回答。')
+ status(t,'holding','展示完整相位场和两处标记。')
  await pause(t,1000*t.hold)
  finish(t)
 }
@@ -376,7 +449,7 @@ export async function apply(ctx,config){
    }
  })
  ctx.on('dispose',()=>{clearInterval(scan);for(const c of connections.values())dispose(c)})
- ctx.tools.register({name:'acycle_wtc_demo',description:'Acycle WTC LIVE 会话专用。按当前问题选择 examples 展示原始样例、check 首次请求 WTC 时检查采样、run 确认间隔后运行 WTC、interpret 读图。空闲时 ready 表示选择这条会话。',parameters:schema,
+ ctx.tools.register({name:'acycle_wtc_demo',description:'Acycle WTC LIVE 会话专用。按当前问题选择 examples 展示原始样例、check 首次请求 WTC 时检查采样、run 确认间隔后运行 WTC、interpret 合并解读两图、points 读取两处标记并回答追问、restyle 改配色和箭头。空闲时 ready 表示选择这条会话。',parameters:schema,
    output:{schema:{type:'object',additionalProperties:true},render:renderResult},
    async execute(args,exec){
      const c=connections.get(owner(exec.agent))

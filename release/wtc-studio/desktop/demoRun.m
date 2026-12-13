@@ -148,13 +148,15 @@ fig=data.cache.figwave;
 if strcmp(q.action,'restyle')
     liveTip(fig,'hide');
     p=data.params;
-    keys={'palette','arrows','min_period','max_period','coi','significance','phase_threshold'};
+    keys={'palette','arrows','min_period','max_period','coi','significance','phase_threshold','full_phase'};
     for k=1:numel(keys)
         key=keys{k};if isfield(q,key),p.(key)=q.(key);end
     end
     assert(p.min_period<p.max_period,'Min period must be less than max period.');
     data.params=p;
+    originalPicks=getappdata(fig,'PickedWTC');
     data.cache=demoRedraw(data.cache,p);
+    setappdata(data.cache.figwave,'PickedWTC',originalPicks);
     attach(data);
 elseif strcmp(q.action,'points')||strcmp(q.action,'clear_points')
     if strcmp(q.action,'clear_points'),demoPick(fig,'clear');end
@@ -246,8 +248,13 @@ print(wtc,fullfile(out,'WTC.svg'),'-dsvg','-painters');
 writeStudioPreview(wtc,fullfile(out,'WTC.png'),d.params);
 verifyPeriodWindow(wtc,d.params);
 if strcmp(d.dataset,'lr04_etp')
-    assert(isequal(age(:),(0:h.dt:2000)') && ismember(h.dt,[1 4]) && isempty(points));
+    assert(isequal(age(:),(0:h.dt:2000)') && ismember(h.dt,[1 4]));
     result.step_kyr=h.dt;
+    if isfield(d.params,'full_phase') && d.params.full_phase
+        assert(~d.params.significance && d.params.arrows && d.params.phase_threshold==0 && d.params.coi);
+        result.display_checks=struct('xwt',getappdata(findall(wtc,'Tag','AcycleXWTGrid'),'PhaseSamples'),...
+            'wtc',getappdata(findall(wtc,'Tag','AcycleWTCGrid'),'PhaseSamples'));
+    end
     result.spectral_summary=studioBands(h);
     xwt_power=abs(h.Wxy/(h.sigmax*h.sigmay));xwt_ratio95=h.sig95;
     lr04=h.dat1y;etp=h.dat2y;

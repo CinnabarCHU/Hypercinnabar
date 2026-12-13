@@ -65,7 +65,7 @@ jobs:
           killall Dock || true
           /usr/sbin/screencapture -x -D 1 "$RUNNER_TEMP/preflight.png"
           sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/preflight.png"
-      - name: Start the four-turn LR04 and La04 ETP recording controller
+      - name: Start the six-turn LR04 and La04 ETP recording controller
         env:
           DEEPSEEK_API_KEY: ${{ secrets.ACYCLE_DEEPSEEK_TEST_20261209 || secrets.DEEPSEEK_API_KEY }}
         run: |

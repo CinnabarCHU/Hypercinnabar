@@ -21,6 +21,14 @@ for n=1:size(sel,1)
     i=sel(n,1);j=sel(n,2);
     p=cellAt(h,i,j);
     p.id=char(64+n);
+    if strcmp(d.dataset,'lr04_etp')
+        % Distinguish the two selected cells from the scale nearest 100 kyr.
+        [~,j100]=min(abs(log2(h.period/100)));
+        p.at_100=cellAt(h,i,j100);
+        p.band_80_120=near(h,i,80,120);
+        p.xwt_ratio95=h.sig95(j,i);
+        p.xwt_power=abs(h.Wxy(j,i))/(h.sigmax*h.sigmay);
+    end
     p.series_1_value=h.dat1y(i);p.series_2_value=h.dat2y(i);
     [~,a]=min(abs(log2(h.period/23)));[~,b]=min(abs(log2(h.period/41)));
     p.at_23=cellAt(h,i,a);p.at_41=cellAt(h,i,b);

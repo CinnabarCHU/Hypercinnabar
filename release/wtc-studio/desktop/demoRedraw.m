@@ -76,11 +76,27 @@ verifyPeriodWindow(f,p);
         cb.Ticks=cbticks; cb.FontSize=fs-1;
         ax.Position=pos;
         if p.arrows
-            ph=angle(h.Wxy);ph(~keep)=NaN;
+            full=isfield(p,'full_phase') && p.full_phase;
+            ph=angle(h.Wxy);
+            if ~full,ph(~keep)=NaN;end
             stepT=max(1,round(numel(t)/(26-5*small)));
             stepP=max(1,round(numel(per)/(28-5*small)));
             ti=max(1,floor(stepT/2)):stepT:numel(t);
             pi1=max(1,floor(stepP/2)):stepP:numel(per);
+            if full
+                % One arrow per display sample, including low-coherence regions.
+                % Thin in screen space only. Neither transform is changed.
+                rows=find(per>=p.min_period & per<=p.max_period);
+                nrow=10+4*~small; ncol=21+9*~small;
+                ti=round(1+((1:ncol)-.5)*(numel(t)-1)/ncol);
+                pi1=rows(round(1+((1:nrow)-.5)*(numel(rows)-1)/nrow));
+                pi1=pi1(:)';
+                sample=ph(pi1,ti);
+                assert(all(isfinite(sample(:))),'Missing phases in full field.');
+                setappdata(ax,'PhaseSamples',struct('rows',nrow,'columns',ncol,...
+                    'time_indices',ti,'period_indices',pi1,'drawn',numel(sample),...
+                    'below_original_mask',nnz(~keep(pi1,ti)),'below_065',nnz(h.Rsq(pi1,ti)<.65)));
+            end
             set(f,'CurrentAxes',ax);
             phaseplot(t(ti),log2(h.period(pi1)),ph(pi1,ti),h.ArrowSize,h.ArrowHeadSize);
         end

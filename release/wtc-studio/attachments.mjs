@@ -191,7 +191,7 @@ export function modelValue(value) {
 export function renderResult(_args, value) {
   // The requested interpretation turn uses the verified plot as a retained
   // image. The provider receives its pixels plus numerical checks, once.
-  if (value.action === 'interpret' && value.figure_attachment) {
+  if (['interpret','points'].includes(value.action) && value.figure_attachment) {
     const {figure_attachment, ...evidence}=value
     return [{type:'text',text:JSON.stringify(evidence)},{type:'image',attachment:figure_attachment}]
   }
