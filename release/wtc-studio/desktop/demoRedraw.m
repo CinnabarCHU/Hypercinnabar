@@ -16,7 +16,7 @@ fs=14-3*small;
 t=h.t(:); per=h.period(:); bounds=[min(t) max(t)];
 left=.122; width=.765;
 ticks=linspace(bounds(1),bounds(2),9);
-if diff(bounds)==640,ticks=0:80:640;end
+if diff(bounds)==640,ticks=0:80:640;elseif diff(bounds)==2000,ticks=0:250:2000;end
 if p.plot_series
     r=[.863 .089;.718 .089;.398 .25;.078 .25];
     a=trace(h.dat1y,h.edit1.String,r(1,:),[.09 .32 .38],1);
@@ -51,10 +51,12 @@ verifyPeriodWindow(f,p);
     end
     function ax=trace(series,name,dim,c,num)
         ax=panel(dim);
-        plot(ax,h.datax,series,'Color',c,'LineWidth',1.05);
+        plot(ax,h.datax,series,'Color',c,'LineWidth',.8);
         set(ax,'XTickLabel',[],'XGrid','on','GridAlpha',.17);
         if contains(name,'Cheng2016')
             label='China caves   |   \delta^{18}O (‰)';
+        elseif contains(name,'La2004')
+            label='La04 ETP';
         elseif contains(name,'LR04')
             label='LR04   |   \delta^{18}O (‰)';
         else

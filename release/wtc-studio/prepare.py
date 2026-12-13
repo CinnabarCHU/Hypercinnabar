@@ -36,13 +36,23 @@ def prepare():
         assert sha(data)==meta['sha256']
         dest.parent.mkdir(parents=True,exist_ok=True)
         dest.write_bytes(data)
-    lr='LR04stack5320ka.txt'
-    data=(take/'runtime/acycle/upstream/master/data/Examples'/lr).read_bytes()
-    assert sha(data)=='230d5614c5b5ccdcbac32f45667210feac2f35131f12daaa17445ee16f972e35'
-    (take/'workspace'/lr).write_bytes(data)
-    (take/'inputs/SHA256.json').write_text(json.dumps({lr:sha(data)}))
+    # Use the two Acycle Example catalog entries from the same pinned upstream.
+    # Some Light packages omit example assets. Fetch only the exact missing file.
     study=runpy.run_path(str(take/'study.py'))
-    (take/'reference'/study['RAW']).write_bytes(get(study['NOAA'],study['DIGEST']))
+    checks=study['INPUTS'];sources={}
+    for filename,digest in checks.items():
+        native=take/'runtime/acycle/upstream/master/data/Examples'/filename
+        if native.is_file():
+            b=native.read_bytes()
+            origin='Acycle Light / data/Examples'
+        else:
+            b=get('https://raw.githubusercontent.com/mingsongli/acycle/'+study['VERSION']+'/data/Examples/'+filename,digest)
+            origin='Acycle upstream / data/Examples'
+        assert sha(b)==digest,filename
+        (take/'inputs'/filename).write_bytes(b)
+        sources[filename]=dict(retrieval=origin,sha256=digest)
+    (take/'inputs/SHA256.json').write_text(json.dumps(checks))
+    (take/'inputs/examples.json').write_text(json.dumps(sources))
     shot=json.loads((take/'shot.json').read_text())
     settings=dict(root=str(take),workspace=str(take/'workspace'),matlab=shutil.which('matlab'),python=sys.executable,pace=shot['pace'],tip_hold_seconds=shot['tip_hold_seconds'])
     (state/'settings.json').write_text(json.dumps(settings))

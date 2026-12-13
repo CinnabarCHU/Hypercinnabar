@@ -1,5 +1,5 @@
 """Run the official DSH Web client in a dedicated macOS app window.
-All requests, drafts and tool results use the real four-turn Studio preset.
+All requests, drafts and tool results use the real three-turn Studio preset.
 """
 import hashlib,os,re,sys,subprocess as sp,json,time,shutil,signal,contextlib
 from pathlib import Path
@@ -153,18 +153,25 @@ def film(page,chrome,matlab,sid):
     finally:
         stop(recorder)
         write(out/'Timing.json',events)
-    for base in ['01_WTC','02_ABCD','03_Turbo']:
-        src=take/'Results'/(base+'.json')
-        obj=read(src)
-        assert obj.get('analysis_id')
-        if base!='01_WTC':
-            assert len(obj['points'])==4
-    assert (take/'steps.log').read_text().count('Completed turn ')==4
-    shutil.copyfile(take/'Results/03_Turbo.csv',out/'Points.csv')
-    shutil.copyfile(take/'Results/03_Turbo.png',out/'WTC.png')
-    tips=next((s.split('为 ')[-1] for s in (take/'steps.log').read_text().splitlines() if '现场读数显示方式' in s),'')
-    print('WTC tip types',tips,'NOAA',read(take/'source.json')['retrieval'],flush=True)
-    write(out/'Verified.json',dict(turns=4,body_px=body_px,changed_session=True,keep_harness_visible=True,tip_modes=tips,source=read(take/'source.json')['retrieval']))
+        # Keep the validated unmarked result if a later model turn fails.
+        if (take/'Results/01_WTC.json').exists():
+            for ext in ['png','svg','mat','json']:
+                src=take/'Results'/('01_WTC.'+ext)
+                if src.is_file():shutil.copyfile(src,out/('WTC.'+ext))
+            if (take/'Results/Bands.json').exists():
+                shutil.copyfile(take/'Results/Bands.json',out/'Bands.json')
+    results=take/'Results'
+    data=read(results/'01_WTC.json')
+    reading=read(results/'Reading.json')
+    assert data.get('analysis_id') and not data.get('points')
+    assert reading['analysis_id']==data['analysis_id'] and reading['answer'].strip()
+    assert hashlib.sha256((results/'01_WTC.png').read_bytes()).hexdigest()==reading['image_sha256']
+    assert (take/'steps.log').read_text().count('Completed turn ')==3
+    shutil.copyfile(results/'Reading.json',out/'Reading.json')
+    source=read(take/'source.json')
+    write(out/'Verified.json',dict(turns=3,body_px=body_px,changed_session=True,keep_harness_visible=True,
+          source=source,points=0,model=reading['model'],image_in_tool_result=reading['image_in_tool_result']))
+    print('Three turns, unmarked WTC, matching image, image block:',reading['image_in_tool_result'],flush=True)
 def run():
     key=os.environ.pop('DEEPSEEK_API_KEY','')
     assert key, 'No configured DeepSeek test key'

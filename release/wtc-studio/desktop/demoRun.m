@@ -12,6 +12,8 @@ if strcmp(q.action,'refresh')
     acgui.refresh(ctx,workspace);drawnow;
     listing=cellstr(ctx.listbox_acmain.String);
     result=struct('refreshed',true,'folder',ctx.edit_acfigmain_dir.String,...
+        'etp_visible',any(contains(listing,'Example-La2004-1E.5T-1P-0-2000.txt')),...
+        'matched_visible',any(contains(listing,'LR04_0_2000ka_1kyr.txt')),...
         'count',numel(listing),'china_visible',any(contains(listing,'Cheng2016.txt')),...
         'prepared_visible',any(contains(listing,'Cheng2016-mean_0_640-bin1.txt')),...
         'lr_visible',any(contains(listing,'LR04stack5320ka_0_640-rsp1.txt')));
@@ -21,7 +23,9 @@ isRun=strcmp(q.action,'run');
 waiting=getappdata(main,'PendingWTC');
 if isRun
     assert(isempty(waiting)||~isgraphics(waiting.ui),'A parameter review is open. Inspect it or close the old window first.');
-    if strcmp(q.dataset,'lr04')
+    if strcmp(q.dataset,'lr04_etp')
+        seed=20261216;
+    elseif strcmp(q.dataset,'lr04')
         seed=20261213;
     elseif strcmp(q.dataset,'china')
         seed=20261212;
@@ -201,7 +205,7 @@ setappdata(f,'LiveTipSource',d);
 if ~isappdata(f,'PickedWTC'),setappdata(f,'PickedWTC',zeros(0,2));end
 setappdata(f,'WTCage',d.cache.t(:));setappdata(f,'WTCperiod',d.cache.period(:));
 set(f,'WindowButtonDownFcn',@(fig,evt)demoPick(fig,'mouse'),...
-    'Name',['Acycle  |  XWT + WTC    ·    ' strrep(d.dataset,'_',' × ')],...
+    'Name','Acycle  |  LR04 × La04 ETP    ·    0–2 Ma',...
     'NumberTitle','off','PaperPositionMode','auto','InvertHardcopy','off');
 demoPick(f,'paint');
 end
@@ -217,7 +221,7 @@ end
 drawnow;
 R2=h.Rsq;age=h.t;coi=h.coi;period=h.period;
 ratio95=h.wtcsig;phase=angle(h.Wxy);
-if strcmp(d.dataset,'lr04'),band=[36 46];else,band=[18 24];end
+if any(strcmp(d.dataset,{'lr04','lr04_etp'})),band=[36 46];else,band=[18 24];end
 ok=period(:)>=band(1) & period(:)<=band(2) & period(:)<=coi(:)';
 assert(any(ok,'all')&&all(isfinite(R2(ok))),'No valid WTC cells.');
 result=demoEvidence(wtc,d);
@@ -232,7 +236,16 @@ verifyPeriodWindow(wtc,d.params);
 print(wtc,fullfile(out,'WTC.svg'),'-dsvg','-painters');
 writeStudioPreview(wtc,fullfile(out,'WTC.png'),d.params);
 verifyPeriodWindow(wtc,d.params);
+if strcmp(d.dataset,'lr04_etp')
+    assert(isequal(age(:),(0:2000)') && isempty(points));
+    result.spectral_summary=studioBands(h);
+    xwt_power=abs(h.Wxy/(h.sigmax*h.sigmay));xwt_ratio95=h.sig95;
+    lr04=h.dat1y;etp=h.dat2y;
+end
 save(fullfile(out,'WTC.mat'),'R2','age','period','phase','coi','ratio95','band','first','second','parameters','points','-v7');
+if strcmp(d.dataset,'lr04_etp')
+    save(fullfile(out,'WTC.mat'),'lr04','etp','xwt_power','xwt_ratio95','-append');
+end
 end
 
 function releaseLock(main)

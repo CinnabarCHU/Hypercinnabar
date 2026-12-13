@@ -32,8 +32,9 @@ end
 assert(isfile(fullfile(state,'passed')),'Studio did not finish.');
 d=getappdata(main,'ActiveWTC');
 assert(isequaln(getappdata(main,'WTCOriginalMatrix'),d.cache.Rsq));
-assert(size(getappdata(d.cache.figwave,'PickedWTC'),1)==4)
-disp('WTC: matrix unchanged and four point IDs verified.')
+assert(strcmp(d.dataset,'lr04_etp') && isempty(getappdata(d.cache.figwave,'PickedWTC')))
+assert(isequaln(getappdata(main,'XWTOriginalMatrix'),d.cache.Wxy));
+disp('Unmarked LR04/ETP spectra verified.')
 reportBoth(d);
 end
 
@@ -41,7 +42,7 @@ function compactControls(main)
 % At 480 px MATLAB truncates even File/Edit. Keep every menu and callback,
 % putting secondary groups under More in this recording-only window.
 items=findall(main,'-depth',1,'Type','uimenu');
-groups={'Basic Series','Math','Univariate','Multivariate','Timeseries'};
+groups={'Basic Series','Math','Univariate','Multivariate','Bivariate'};
 more=[];
 for k=1:numel(groups)
     for n=1:numel(items)
@@ -77,26 +78,16 @@ drawnow;
 end
 
 function reportBoth(d)
-% Compare precisely the same four cells. No recomputing transforms or reading pixels.
+% Verify the shared axes and the unmarked first figure.
 h=d.cache;
 verifyPeriodWindow(h.figwave,d.params);
 x=findall(h.figwave,'Type','axes','Tag','AcycleXWTGrid');
 w=findall(h.figwave,'Type','axes','Tag','AcycleWTCGrid');
 assert(isscalar(x)&&isscalar(w)&&isequal(x.XLim,w.XLim)&&isequal(x.YLim,w.YLim));
 assert(max(abs(x.Position([1 3])-w.Position([1 3])))<.001);
-assert(numel(findall(x,'Tag','PickedXWT'))==8);
+assert(isempty(findall(x,'Tag','PickedXWT')) && isempty(findall(w,'Tag','PickedWTC')));
+assert(isequal(x.XLim,[0 2000]) && isequal(h.t(:),(0:2000)'));
 assert(isequaln(get(findall(x,'Type','image'),'CData'),log2(abs(h.Wxy/(h.sigmax*h.sigmay)))));
 assert(isequaln(get(findall(w,'Type','image'),'CData'),h.Rsq));
-disp('Aligned XWT and WTC in one figure, both matrices and mirrored marks verified.')
-marks=getappdata(h.figwave,'PickedWTC');
-rows=cell(1,size(marks,1));
-for n=1:size(marks,1)
-    i=marks(n,1);j=marks(n,2);
-    px=abs(h.Wxy(j,i))/(h.sigmax*h.sigmay);
-    rows{n}=struct('id',char('A'+n-1),'age_ka',h.t(i),'period_kyr',h.period(j),...
-        'xwt_normalized_power',px,'xwt_display_log2',log2(px),'xwt_ratio95',h.sig95(j,i),...
-        'wtc_R2',h.Rsq(j,i),'wtc_ratio95',h.wtcsig(j,i),'inside_coi',h.period(j)<=h.coi(i));
-end
-fid=fopen(fullfile(getenv('OUT'),'Comparison.json'),'wt');assert(fid>=0);
-fprintf(fid,'%s',jsonencode(rows));fclose(fid);
+disp('Balanced spectra, zero marked points, 2001 matched ages verified.')
 end

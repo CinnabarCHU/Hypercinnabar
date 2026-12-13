@@ -17,7 +17,7 @@ def validate(a):
     if action not in ('run','restyle','export'):raise ValueError('Unknown demo action')
     if action=='run':
         dataset=a.setdefault('dataset','china_lr04')
-        if dataset not in ('lr04','china','china_lr04'):raise ValueError('Use lr04, china or china_lr04')
+        if dataset not in study['PAIRS']:raise ValueError('Unknown WTC pair')
         for k,v in dict(min_period=8 if dataset=='lr04' else 4,max_period=128,palette='parula',arrows=True,coi=True,significance=True,review=False,show_result=True,monte_carlo=300,phase_threshold=.7,scale_step=.1,padding=True).items():
             a.setdefault(k,v)
     else:
@@ -64,7 +64,8 @@ def start(cfg,allow_launch=True):
     raise RuntimeError('Desktop not ready. Check state/matlab-launch.log and the MATLAB license.')
 def check_inputs(ws):
     for name,h in read(ROOT/'inputs/SHA256.json').items():
-        p=ws/name
+        # The film imports both inputs into an initially empty working directory.
+        p=(ROOT/'inputs'/name) if (ROOT/'inputs/examples.json').is_file() else ws/name
         if p.is_symlink() or not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest()!=h:
             raise ValueError('Demo input missing or changed: '+name)
 def point_context(result):

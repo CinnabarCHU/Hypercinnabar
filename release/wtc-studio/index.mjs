@@ -1,4 +1,4 @@
-/** Scoped DeepSeek Harness plugin for one explicitly started, four-message take. */
+/** Scoped DeepSeek Harness plugin for one explicitly started, three-message take. */
 import {createHash,randomUUID} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,writeFileSync,renameSync,rmSync,copyFileSync,appendFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -15,14 +15,14 @@ function save(path,obj){
 }
 const digest=v=>createHash('sha256').update(v).digest('hex')
 const owner=a=>digest(String(a.session?.id??a.id))
-const actions=['download','run','points','restyle']
-const labels=['导入记录','参数交接与运算','选点与读数','保留标记重绘']
+const actions=['examples','run','interpret']
+const labels=['调取样例并对齐','参数确认与运算','阅读原图与解释']
 const prompt=[
- '你是 Acycle WTC LIVE 的科研助手。这是实机自动录制。所有回复用中文，直接回答问题。四条请求由用户事先编写，依次发到这条会话。每轮按当前问题只调用一次 acycle_wtc_demo，等工具返回后回答并结束本轮。不要自行推进后续步骤。',
- '仅当收到“准备”时用 action=ready。收到导入请求用 download。收到打开参数窗、计算相干用 run。收到读 A–D 并解释用 points。收到换配色用 restyle。若不确定可省略 action，由当前场次选择。不能在未开始录制时宣称运行。',
- 'download 的 NOAA retrieval=archive_raw 表示用随包的 NOAA 原始文件，不能声称刚刚在线下载。原值方向，年龄向右变老。run 采用预先委托的处理方式。由录制脚本在 MATLAB 控件上改数并触发 Run by myself 回调，等完成后根据 review.human_changes 汇报实际改动，不要说真人点击过。Phase R² 是箭头显示门槛。',
- '有 presentation.display_markdown 时逐字保留图和附件链接，不编造附件。仅 points 轮先保留 comparison_markdown 和 time_order，再解释。从老到新比较两个 R² 差值。区分逐点阈值和全局显著性，ratio95 不是 p 值。相干不等于单条功率。400 ka 不代表转折定年。留意石笋接段和 LR04 天文调谐。restyle 只变显示。',
- '除表格和链接外，导入、计算与重绘各用一两句短句，选点用三句。不要展示内部路径、日志或工具参数名。发生错误只说明已知情况，停止后续操作。'
+ '你是 Acycle WTC LIVE 的科研助手。三次请求通过会话的输入框发送。每次按委托调用 acycle_wtc_demo 一次，基于本轮实际返回作答并结束本轮，不要预演下一轮。只对“准备”用 ready。',
+ '取样例和对齐用 examples，回答来源、区间和处理方法。打开参数并计算用 run，脚本在真实参数窗触发 Run by myself 回调，返回后保留 presentation.display_markdown 原图和附件，简述实际使用的参数，本轮不提前解读。',
+ '要求读图用 interpret，工具会重取同一次分析的图片和按频带汇总的统计值。根据原图识别结构，用数据核对。若未收到可读的图片则披露，仅按数值解读。不要重新运算、选点、改图或反问。',
+ '注意年龄向右变老，讨论演化时由右向左读。XWT 和 WTC 的颜色及显著性各自独立。黑线为逐点 95% 等值线，淡色边缘需避开。汇总的占比是影响锥内时频格点比例，不能当作时间比例或全图显著性。LR04 年代含天文调谐，避免独立因果推断。',
+ '请用简洁中文，前两轮每轮两句以内，读图分三四个短段，不超过 260 个汉字。不要显示路径、参数键名、日志或措辞模板，不输出推理草稿。'
 ].join('\n')
 const schema={type:'object',additionalProperties:false,properties:{action:{type:'string',enum:['ready',...actions],description:'按当前请求选择。每一轮只执行一次。'}}}
 const pending=a=>Boolean(a.inbox?.nextTurn?.length||a.inbox?.nextStep?.length)
@@ -60,7 +60,7 @@ function finish(t,err){
  if(t.finished)return
  t.finished=true
  t.cancel.abort()
- const message=err?(err.message||String(err)):'四轮完成。所有结果已保存在本次目录。'
+ const message=err?(err.message||String(err)):'三轮完成。所有结果已保存在本次目录。'
  if(err)save(join(t.dir,'state','STOP'),{at:Date.now()})
  status(t,err?'failed':'done',message)
 }
@@ -70,7 +70,7 @@ async function bridgeCall(t,opts,signal){
  check(t)
  return out
 }
-// Only the two questions owned by this plugin can time out to the script.
+// Only the questions owned by this plugin can time out to the script.
 // No permissions, provider prompts or unrelated dialogs are answered.
 async function cue(t,ctx,exec,title,description,seconds){
  const timer=new AbortController()
@@ -103,67 +103,55 @@ function snapshot(t,v,base){
 async function work(t,ctx,exec){
  const signal=AbortSignal.any([exec.signal,t.cancel.signal])
  const call=opts=>bridgeCall(t,opts,signal)
- const step=t.index
- let v
- if(step===0){
+ const dataset='lr04_etp'
+ if(t.index===0){
    await bring(t,'matlab')
-   v=await call({action:'download',dataset:'china_lr04',show_workspace:true})
-   if(!v.noaa||v.stage!=='downloaded'||!v.workspace_display?.refreshed)throw Error('Acycle 导入或文件列表刷新失败。')
-   save(join(t.dir,'source.json'),v.noaa)
-   await pause(t,2400*t.pace)
+   const v=await call({action:'prepare',dataset,_choice:'auto',show_workspace:true})
+   if(v.stage!=='ready'||!v.workspace_display?.refreshed||!v.workspace_display.etp_visible||
+      !v.workspace_display.matched_visible||v.record?.rows!==2001||v.source?.lr04_clipped_rows!==1251)
+      throw Error('Acycle 样例、工作区和对齐网格未通过核验。')
+   save(join(t.dir,'source.json'),v.source)
+   await pause(t,3200*t.pace)
    await bring(t,'chat')
-   return {...v,analysis_range_ka:[0,640],grid_step_kyr:1}
+   return {dataset,source:v.source,inputs:v.record.files,preparation:v.proposal,stage:'aligned'}
  }
- if(step===1){
-   const plan=await call({action:'prepare',dataset:'china_lr04'})
-   if(plan.stage!=='needs_choice')throw Error('新场次的输入状态不符合预期。')
-   await bring(t,'chat')
-   await cue(t,ctx,exec,'小波相干 · 预处理',plan.proposal+' 已选择自动处理，4 秒后继续。',4)
+ if(t.index===1){
+   await cue(t,ctx,exec,'小波相干 · 参数确认','LR04 × La04 ETP，0–2000 ka，间距 1 kyr。3 秒后打开 Acycle 参数窗。',3)
    await bring(t,'matlab')
-   const review=await call({action:'run',dataset:'china_lr04',_choice:'auto',review:true,show_result:true})
-   if(review.stage!=='awaiting_review'||review.computed||!review.review_id)throw Error('没有收到本次审阅窗口。')
+   const review=await call({action:'run',dataset,_choice:'auto',review:true,show_result:true})
+   if(review.stage!=='awaiting_review'||review.computed||!review.review_id)throw Error('没有收到本次参数窗口。')
    t.job=review.review_id
-   // Keep the centered parameter window above both halves until the Run callback.
-   await pause(t,1700*t.pace)
+   await pause(t,1800*t.pace)
    await bring(t,'matlab')
    status(t,'working','在参数窗输入 500、8 和 0.65，等待 MATLAB 完成。')
    const confirmation=await call({action:'movie_edit',job:t.job})
    if(!confirmation.manual_callback||confirmation.job!==t.job)throw Error('按钮回执与当前分析不一致。')
-   v=await call({action:'collect',_review_id:t.job})
-   if(v.analysis_id!==t.job||v.n!==641||v.parameters?.monte_carlo!==500||
-       v.parameters?.min_period!==8||v.parameters?.phase_threshold!==.65||!v.artifacts?.svg)
-      throw Error('本次参数或运算结果未通过核验。')
-   t.median=v.median_R2
+   const v=await call({action:'collect',_review_id:t.job})
+   if(v.analysis_id!==t.job||v.n!==2001||v.parameters?.monte_carlo!==500||
+      v.parameters?.min_period!==8||v.parameters?.max_period!==128||v.parameters?.phase_threshold!==.65||
+      v.selection_count!==0||v.spectral_summary?.bands?.length!==21||!v.artifacts?.svg)
+      throw Error('本次参数、频带摘要或运算结果未通过核验。')
    snapshot(t,v,'01_WTC')
- }else if(step===2){
-   v=await call({action:'points',include_plot:true})
-   validatePoints(t,v)
-   if(!v.artifacts?.csv||!v.comparison_markdown)throw Error('选点表未导出。')
-   snapshot(t,v,'02_ABCD')
- }else if(step===3){
-   await bring(t,'matlab')
-   v=await call({action:'restyle',min_period:10,max_period:100,palette:'turbo',arrows:false,show_result:true})
-   validatePoints(t,v)
-   if(v.median_R2!==t.median||v.parameters?.arrows!==false||v.parameters?.palette!=='turbo'||
-      v.parameters?.min_period!==10||v.parameters?.max_period!==100)throw Error('重绘后矩阵或外观核验失败。')
-   await call({action:'movie_show',job:t.job})
-   snapshot(t,v,'03_Turbo')
-   await pause(t,4200*t.pace)
- }else throw Error('没有待执行的步骤。')
- await bring(t,'chat')
- const delivered=await attachOutputs(ctx,v,t.cfg.workspace,exec,deliveryConfig(t.cfg))
- if(!delivered.presentation?.display_markdown){
-   delivered.local_files=v.artifacts
-   note(t,'聊天附件服务不可用，已保存本地文件。')
+   save(join(t.dir,'Results','Bands.json'),v.spectral_summary)
+   await pause(t,2500*t.pace)
+   await bring(t,'chat')
+   const delivered=await attachOutputs(ctx,v,t.cfg.workspace,exec,deliveryConfig(t.cfg))
+   const image=delivered.presentation?.images?.[0]
+   if(!image?.attachment || image.original_sha256!==digest(readFileSync(join(t.dir,'Results','01_WTC.png'))))
+       throw Error('首张图与聊天附件不匹配。')
+   t.figure={image:image.attachment,sha256:image.original_sha256,summary:v.spectral_summary}
+   return {analysis_id:v.analysis_id,parameters:v.parameters,series:[v.series_1,v.series_2],
+     n:v.n,selection_count:0,presentation:delivered.presentation,review:v.review}
  }
- return delivered
-}
-function validatePoints(t,v){
- const locations=[[355,23],[400,23],[400,41],[440,41]]
- if(v.analysis_id!==t.job||v.selection_count!==4||v.points?.length!==4||
-    !locations.every(([x,y],i)=>v.points[i].id==='ABCD'[i]&&v.points[i].age_ka===x&&
-          Math.abs(v.points[i].period_kyr-y)<1&&Number.isFinite(v.points[i].R2)))
-   throw Error('A–D 选点没有对应到本次分析。')
+ if(t.index===2&&t.figure){
+   const path=join(t.dir,'Results','01_WTC.png')
+   if(!t.job||digest(readFileSync(path))!==t.figure.sha256)throw Error('图像已改变。')
+   status(t,'working','读入同次计算的首张原图和影响锥内的分带统计。')
+   return {action:'interpret',analysis_id:t.job,figure_attachment:t.figure.image,sha256:t.figure.sha256,
+     summary:t.figure.summary,age_axis:'0–2000 ka, older on the right',series:['LR04','La04 ETP'],
+     note:'Same unmarked analysis. Contours show pointwise 95% thresholds. Exclude pale edge areas. No new computation.'}
+ }
+ throw Error('本场没有下一步。')
 }
 const messageText=m=>m?.content?.filter(p=>p.type==='text').map(p=>p.text).join('').trim()
 function exchange(c,client,op,nonce){
@@ -222,19 +210,30 @@ function settled(a,seq){
  if(!turn||!['completed','stop'].includes(turn.data.reason?.kind))
    throw Error('本轮对话未正常完成，已停止自动发送。请检查 Harness 的模型状态或取消提示。')
 }
+function recordReading(t,a,before){
+ // Only the final visible answer. Never export reasoning, request headers, chat history or logs.
+ const events=a.session.snapshotEvents(before)
+ const reply=events.filter(e=>e.type==='assistant/message').at(-1)?.data?.message
+ const answer=messageText(reply)
+ if(!answer)throw Error('解读轮没有可展示的回答。')
+ const model=String(reply?.source?.model??'')
+ const id=t.figure.image.attachmentId
+ const matchingImage=v=>{
+    if(!v||typeof v!=='object')return false
+    if(v.type==='image'&&v.attachment?.attachmentId===id&&!v.offloaded)return true
+    return Object.values(v).some(matchingImage)
+ }
+ const image=events.some(e=>e.type==='tool/result'&&matchingImage(e.data))
+ const safe=answer.replace(/https?:\/\/\S+/g,'[链接]').replace(/sk-[\w-]{10,}/g,'[已隐藏]')
+ save(join(t.dir,'Results','Reading.json'),{analysis_id:t.job,model:model.slice(0,70),image_sha256:t.figure.sha256,
+    image_in_tool_result:image,answer:safe})
+}
 async function direct(t,a){
  status(t,'running','会话已连接。即将发送第一条演示请求。')
  await pause(t,1100)
- for(t.index=0;t.index<4;t.index++){
+ if(t.prompts.length!==3)throw Error('本场只接受三轮请求。')
+ for(t.index=0;t.index<actions.length;t.index++){
    check(t)
-   if(t.index===2){
-     status(t,'working','在原图上依次标记 A、B、C、D。')
-     await bring(t,'matlab')
-     const selection=await bridgeCall(t,{action:'movie_mark',job:t.job})
-     validatePoints(t,selection)
-     if(selection.tip_modes?.length!==4)throw Error('四个选点的现场读数未全部显示。')
-     note(t,'A–D 现场读数显示方式依次为 '+selection.tip_modes.join(', '))
-   }
    await bring(t,'chat')
    await pause(t,850*t.pace)
    t.task=null
@@ -242,19 +241,21 @@ async function direct(t,a){
      check(t)
      if(!t.bound()||a.status!=='idle'||pending(a))throw Error('演示会话已有其他消息，已停止自动发送。')
      const msg=attempt===0?t.prompts[t.index]:'请现在调用一次 acycle_wtc_demo，执行 '+actions[t.index]+'，等工具返回后再回答。'
-     status(t,'running',String(t.index+1)+'/4  '+labels[t.index]+(attempt?'（补发工具提示）':''))
+     status(t,'running',String(t.index+1)+'/3  '+labels[t.index]+(attempt?'（补发工具提示）':''))
      const before=await sendThroughComposer(t,a,msg)
      await a.whenIdle()
      check(t)
      settled(a,before)
-     if(t.task){await t.task; note(t,'Completed turn '+(t.index+1)); break}
-     if(attempt)throw Error('模型连续两次没有调用当前工具。脚本不会代造对话结果。')
+     if(t.task){
+       await t.task
+       if(t.index===2)recordReading(t,a,before)
+       note(t,'Completed turn '+(t.index+1));break
+     }
+     if(attempt)throw Error('模型没有调用请求的工具，已停止。')
    }
-   await pause(t,1000*t.gap)
+   if(t.index<2)await pause(t,1000*t.gap)
  }
- status(t,'working','最后展示带 A–D 的相干图。')
- await bring(t,'matlab')
- await bridgeCall(t,{action:'movie_show',job:t.job})
+ status(t,'working','停在首张合并图与读图回答，保留全部未标记数据。')
  await pause(t,1000*t.hold)
  finish(t)
 }
@@ -356,7 +357,7 @@ export async function apply(ctx,config){
    }
  })
  ctx.on('dispose',()=>{clearInterval(scan);for(const c of connections.values())dispose(c)})
- ctx.tools.register({name:'acycle_wtc_demo',description:'Acycle WTC LIVE 会话专用。按当前委托步骤导入、审阅并运行、读取四点、重绘。空闲时 ready 表示选择这条会话。',parameters:schema,
+ ctx.tools.register({name:'acycle_wtc_demo',description:'Acycle WTC LIVE 会话专用。按当前问题选择 examples 调取样例并对齐、run 运行 WTC、interpret 读入刚才的图和时频统计。空闲时 ready 表示选择这条会话。',parameters:schema,
    output:{schema:{type:'object',additionalProperties:true},render:renderResult},
    async execute(args,exec){
      const c=connections.get(owner(exec.agent))

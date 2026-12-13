@@ -21,7 +21,7 @@ def install():
         'python':sys.executable,'demoRoot':str(root),'workspace':str(workspace)}}
     preset={'id':'preset-wtclive2','name':'@deepseek-ai/dsh-agent-preset','config':{
         'id':'acycle-wtc-live','name':'Acycle WTC LIVE','order':0,
-        'description':'中国石笋 × LR04 · 连续小波相干分析',
+        'description':'LR04 × La04 ETP · 0–2 Ma 小波相干分析',
         'plugins':[native,{'id':'wtclive2-present','name':'@deepseek-ai/dsh-tool-present'}]}}
     (pkg/'package.json').write_text(json.dumps(src))
     (pkg/'cordis.patch.yml').write_text(json.dumps([{'insert':[{'id':'wtclive2-ui','name':name},preset]}],ensure_ascii=False))

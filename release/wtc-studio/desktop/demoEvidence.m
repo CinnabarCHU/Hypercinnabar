@@ -13,6 +13,7 @@ if contains(d.dataset,'china')
       'Near the 384 ka join, SB-14 spans 384-425 ka, SB-12 spans 425-444 ka, SB-58 spans 444-462.2 ka. ' ...
       'Check splice and chronology sensitivity before inferring a physical change.'];
 end
+if strcmp(d.dataset,'lr04_etp'),r=rmfield(r,'nearby');end
 if contains(d.dataset,'lr04')
     r.marine_note='LR04 uses an orbitally tuned chronology. It is not independent evidence for orbital forcing.';
 end

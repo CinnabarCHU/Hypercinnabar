@@ -189,6 +189,12 @@ export function modelValue(value) {
 }
 
 export function renderResult(_args, value) {
+  // The requested interpretation turn uses the verified plot as a retained
+  // image. The provider receives its pixels plus numerical checks, once.
+  if (value.action === 'interpret' && value.figure_attachment) {
+    const {figure_attachment, ...evidence}=value
+    return [{type:'text',text:JSON.stringify(evidence)},{type:'image',attachment:figure_attachment}]
+  }
   const blocks = [{ type: 'text', text: JSON.stringify(modelValue(value)) }]
   for (const item of value.presentation?.images ?? []) blocks.push({ type: 'image', attachment: item.attachment, offloaded: true })
   for (const item of value.presentation?.files ?? []) blocks.push({ type: 'file', attachment: item.attachment })
@@ -261,7 +267,7 @@ export async function attachOutputs(ctx, value, workspace, exec, config, fetchRu
   const imageLines = presentation.images.map(item => `![${item.run_id}: ${item.key}](<${item.path}>)`)
   const fileLines = presentation.files.filter(item => !item.path.endsWith('.png')).map(item => `[${item.run_id}: ${item.key}](<${item.path}>)`)
   presentation.display_markdown = [...imageLines, ...fileLines].join('\n\n')
-  presentation.warnings.push('This tool returns offloaded previews, not image pixels for model inspection. If a vision-capable route and read_image are available, explicitly read the existing PNG for visual review; otherwise state that visual review was not completed. Include key display_markdown PNG images in the final Chat answer with captions, and retain original-file links. A successful present event alone does not prove an inline Chat image was displayed.')
+  presentation.warnings.push('This run returns a display preview. Preserve the figure and links. The separate interpret request retrieves the same plot as an image block for inspection.')
   if (presentation.skipped.length) presentation.status = 'partial'
   if (config.presentOutputs && exec.agent && ctx.tools.get('present', exec.agent, exec.toolSet)) {
     const pngPaths = presentation.images.map(item => item.path)
