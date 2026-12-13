@@ -79,8 +79,9 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
     if isfield(q,'review_id'),assert(strcmp(q.review_id,waiting.q.request_id),'Stale review.');end
     ui=waiting.ui; h=acgui.state(ui);
     if ~isRun
-        % Commit a still-focused native text edit without requiring Tab.
-        uicontrol(h.edit3);drawnow;pause(.06);drawnow;
+        % The edit lost focus when the user switched to chat or clicked Run.
+        % Pump pending edits without focusing a uicontrol or raising its parent.
+        drawnow;pause(.06);drawnow;
         assert(isgraphics(ui),'Review was closed.');
     end
     [r,p]=summary(ui,h,waiting);
@@ -110,6 +111,11 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
             activity(ui,out,waiting.q.request_id,'user_started','');
         end
         studioFloat(ui,false);
+        % Keep the actual controls available to demoRead, off screen.
+        if strcmp(beforeRun.executed_by,'harness')
+            set(ui,'Visible','off');
+            drawnow;
+        end
         h=compute(h);
         h.edit1=struct('String',r.series_1);h.edit2=struct('String',r.series_2);
         h=demoRedraw(h,p);
@@ -132,7 +138,7 @@ if isRun || any(strcmp(q.action,{'inspect','execute'}))
     delete(ui);rmappdata(main,'PendingWTC');
     result.form_closed=~isgraphics(ui);
     setappdata(main,'ActiveWTC',data);
-    if strcmp(beforeRun.executed_by,'harness') && strcmp(opts.dataset,'lr04_etp')
+    if strcmp(opts.dataset,'lr04_etp')
         setappdata(main,'WTCOriginalMatrix',data.cache.Rsq);
         setappdata(main,'XWTOriginalMatrix',data.cache.Wxy);
     end
@@ -208,6 +214,11 @@ end
 r=struct('stage','awaiting_review','computed',false,'dataset',w.q.dataset,'window',w.window,...
 'series_1',h.edit1.String,'series_2',h.edit2.String,'defaults',a,'proposed',b,'current',p,...
 'agent_changes',changes(a,b),'human_changes',changes(b,p),'validation_error',message);
+r.run_options=struct('button',get(h.pushbutton2,'String'),...
+    'button_enabled',strcmp(h.pushbutton2.Enable,'on') && ~isempty(h.pushbutton2.Callback),...
+    'chat_execution',true,'read_existing_result',true);
+r.editable={'min_period','max_period','monte_carlo','scale_step','phase_threshold',...
+    'arrows','palette','padding','plot_series','coi','significance'};
 end
 
 function v=changes(a,b)

@@ -175,7 +175,9 @@ def deliver(cfg,ws,a,prep,record,run):
         if not f.is_file() or f.stat().st_size<256 or f.is_symlink():raise RuntimeError('Missing WTC.'+k)
     if b'<svg' not in Path(files['svg']).read_bytes()[:4096]:raise ValueError('SVG validation failed')
     record['control_source']={'points':'Current WTC figure after two live selections',
-        'restyle':'Repaint of the matched WTC and XWT caches'}.get(a['action'],'DeepSeek Harness confirmed the open MATLAB form and requested execution in chat')
+        'restyle':'Repaint of the matched WTC and XWT caches'}.get(a['action'],
+        'Run by myself in the MATLAB parameter window' if record.get('executed_by')=='user' else
+        'DeepSeek Harness confirmed the open MATLAB form and requested execution in chat')
     if record.get('points'):
         import csv
         table_file=out/'WTC.csv'
@@ -265,7 +267,7 @@ def main():
         if act in ('inspect','execute','points','clear_points'):
             opts={'action':act}
             if act in ('inspect','execute'):
-                t,run,_=active(cfg,ws)
+                t,run,_=active(cfg,ws,q.get('_review_id'))
                 opts['review_id']=t['id']
                 if (run/'completed.json').is_file():return collect(cfg,ws,act,t['id'])
                 if act=='execute' and any(run.glob('interaction-*.json')):

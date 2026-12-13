@@ -29,7 +29,7 @@ switch q.action
             a.phase_threshold==.65 && a.scale_step==.1 && a.padding && a.arrows && a.omega0==6,...
             'Review settings changed. Stopped before calculation.');
         % Leave the live form pending. No Run callback or calculation here.
-        set(f,'Name','Acycle  |  WTC    ·    Parameters ready    ·    Return to chat');
+        set(f,'Name','Acycle  |  WTC    ·    Parameters ready');
         waitFor(2.3);
         assert(isgraphics(f)&&~isappdata(main,'ActiveWTC') && ...
             ~isappdata(f,'LiveRunPressed') && ~isfile(fullfile(fileparts(w.out),'completed.json')));
@@ -37,7 +37,7 @@ switch q.action
         result=struct('manual_callback',false,'computed',false,'job',q.job,'current',a);
     case 'movie_mark'
         d=active(); wtc=d.cache.figwave;
-        assert(strcmp(d.review.executed_by,'harness') && ...
+        assert(any(strcmp(d.review.executed_by,{'user','harness'})) && ...
             isequaln(getappdata(main,'WTCOriginalMatrix'),d.cache.Rsq) && ...
             isequaln(getappdata(main,'XWTOriginalMatrix'),d.cache.Wxy));
         showResult(d); waitFor(1);

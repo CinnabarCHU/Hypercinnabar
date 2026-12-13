@@ -270,7 +270,6 @@ export async function attachOutputs(ctx, value, workspace, exec, config, fetchRu
   const imageLines = presentation.images.map(item => `![${item.run_id}: ${item.key}](<${item.path}>)`)
   const fileLines = presentation.files.filter(item => !item.path.endsWith('.png')).map(item => `[${item.run_id}: ${item.key}](<${item.path}>)`)
   presentation.display_markdown = [...imageLines, ...fileLines].join('\n\n')
-  if (value.stage !== 'native') presentation.warnings.push('This run returns a display preview. Preserve the figure and links. The separate interpret request retrieves the same plot as an image block for inspection.')
   if (presentation.skipped.length) presentation.status = 'partial'
   if (config.presentOutputs && exec.agent && ctx.tools.get('present', exec.agent, exec.toolSet)) {
     const pngPaths = presentation.images.map(item => item.path)

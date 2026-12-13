@@ -2,8 +2,8 @@
    LIVE agent can request a draft, and only its focused client can claim it. */
 export const name='wtc-live-composer'
 export const inject=['typert']
-const pkg='dsh-acycle-wtc-live'
-const service='wtcLiveKeyboard'
+const pkg='dsh-acycle-workspace'
+const service='acycleKeyboard'
 const arg=(name,re)=>({name,wire:name,source:'json',codec:{mode:'strict',
   typeSymbol:pkg+'#'+name,create:()=>({parse(v){
     if(typeof v!=='string'||!re.test(v))throw Error('Invalid WTC editor request')

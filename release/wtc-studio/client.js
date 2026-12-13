@@ -1,8 +1,8 @@
 /* Desktop client module loaded by Harness. Use the public per-session input
    facade. The DOM only identifies the visible composer and its focus. */
-window.__ModuleLoader__.load({id:'dsh-acycle-wtc-live',factory:()=>{
-  const pkg='dsh-acycle-wtc-live'
-  const service='wtcLiveKeyboard'
+window.__ModuleLoader__.load({id:'dsh-acycle-workspace',factory:()=>{
+  const pkg='dsh-acycle-workspace'
+  const service='acycleKeyboard'
   const descriptor={
     id:pkg+'#'+service+'/exchange',service,namespace:service,method:'exchange',
     invocation:{kind:'direct'},parameters:['sessionId','clientId','operation','nonce'].map(name=>({
@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({id:'dsh-acycle-wtc-live',factory:()=>{
       const seat=pane.querySelector('[data-composer-seat]')
       if(!sid||!isVisible(seat)||!isVisible(seat.querySelector('[contenteditable=true]')))continue
       const binding=ctx.sessions.binding(sid)
-      if(!binding||binding.session.projections.faceOf('agentPreset').getSnapshot()!=='acycle-wtc-live')continue
+      if(!binding||binding.session.projections.faceOf('agentPreset').getSnapshot()!=='acycle-workspace')continue
       const state=binding.session.getSnapshot()
       if(state.running||state.removed||state.subagent!=null)continue
       matches.push({sid,seat,binding})
@@ -43,14 +43,14 @@ window.__ModuleLoader__.load({id:'dsh-acycle-wtc-live',factory:()=>{
   async function apply(ctx){
     const client=crypto.randomUUID()
     const off=await ctx.remote.$mount({package:pkg,descriptors:[descriptor]})
-    const child=ctx.inject(['remote.wtcLiveKeyboard'],scope=>watch(scope,client))
+    const child=ctx.inject(['remote.acycleKeyboard'],scope=>watch(scope,client))
     await child
     ctx.on('dispose',async()=>{ await child.dispose();await off() })
   }
   function watch(ctx,client){
     let live=true,active=false,timer,reported=false
     async function rpc(sid,op,nonce=''){
-      const reply=await ctx.remote.wtcLiveKeyboard.exchange(sid,client,op,nonce)
+      const reply=await ctx.remote.acycleKeyboard.exchange(sid,client,op,nonce)
       if(!reply?.ok)throw Error('WTC editor link unavailable '+JSON.stringify(reply?.error||reply?.code||reply?.message||'no response'))
       return reply.value
     }

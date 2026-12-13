@@ -78,7 +78,7 @@ def begin_session(page,old,event):
     event('Preset')
     preset.click(delay=190)
     wait(850)
-    page.get_by_text('Acycle WTC LIVE',exact=True).last.click()
+    page.get_by_text('Acycle',exact=True).last.click()
     wait(1200)
     page.locator('[data-composer-seat] [contenteditable=true]').first.wait_for()
     collapse=btn(page,'收起侧边栏|Close sidebar|Hide sidebar|Collapse sidebar|收起側邊欄')
@@ -256,7 +256,7 @@ def film(page,chrome,matlab,sid):
         # Keep only the named public figures, numerical products and replies.
         results=take/'Results'
         for name in ('Native.png','Native.json','Sampling.json','Reading.json','Followup.json',
-                     'Style.json','Bands.json','Clicks.json','Turns.json','Literature.json','Pending.json'):
+                     'Style.json','Bands.json','Clicks.json','Turns.json','Literature.json','Pending.json','Execution.json'):
             src=results/name
             if src.is_file():shutil.copyfile(src,out/name)
         for stem,label in [('01_WTC','WTC'),('02_AB','Marked'),('03_Turbo','Turbo')]:
@@ -284,14 +284,28 @@ def film(page,chrome,matlab,sid):
     assert final['points']==marked['points'][:1]
     before=read(results/'Pending.json')
     assert not before['computed'] and not before['manual_callback'] and before['job']==data['analysis_id']
-    assert data['review']['executed_by']=='harness' and before['current']==data['review']['current']
+    executed_by=data['review']['executed_by']
+    assert executed_by in ('harness','user')
+    if executed_by=='harness':assert before['current']==data['review']['current']
     turns=read(results/'Turns.json')
     assert [v['prompt'] for v in turns]==read(take/'shot.json')['prompts']
     assert [v['effort'] for v in turns]==['high']*4+['max']*3
+    for idx,pattern in enumerate((r'小波|wavelet|\b[wx]tc\b|\bxwt\b',r'参数窗|参数框|配置窗|打开.{0,6}参数|预填|4\s*kyr')):
+        if re.search(pattern,turns[idx]['answer'],re.I):log('Review earlier-than-requested content in answer '+str(idx+1))
     lit=read(results/'Literature.json')
     assert lit['answer'].strip() and (lit['checked'] or any(x['success'] for x in lit['calls']))
     seq=[label for _,label in events]
-    assert seq.index('Step 3 editing')<seq.index('Step 3 back')<seq.index('Step 4 running')<seq.index('Step 4 executing')
+    # Fast collection can pass between two UI polls. Verify the actual
+    # operations on the same job, without relying on a transient label.
+    execution=read(results/'Execution.json')
+    assert execution['analysis_id']==data['analysis_id'] and execution['executed_by']==executed_by
+    assert execution['operations'] in (['inspect','execute'],['inspect','collect'])
+    if execution['operations'][-1]=='collect':assert execution['reused']
+    if executed_by=='user':assert execution['reused']
+    assert seq.index('Step 3 editing')<seq.index('Step 3 back')<seq.index('Step 4 running')<seq.index('Step 4 computed')
+    computing=seq[seq.index('Step 3 back'):seq.index('Step 4 computed')]
+    assert 'Foreground matlab' not in computing
+    assert 'Foreground chat' in computing
     assert seq.index('High to Max in Harness')<seq.index('Step 5 marking')<seq.index('Step 5 running')
     assert marked['parameters']==data['parameters'] and final['analysis_id']==marked['analysis_id']==data['analysis_id']
     style=final['parameters']
@@ -307,10 +321,10 @@ def film(page,chrome,matlab,sid):
     assert native['sha256']==hashlib.sha256((results/'Native.png').read_bytes()).hexdigest()
     assert check['default_kyr']==1 and source['step_kyr']==4 and source['aligned_rows']==501
     assert data['parameters']['max_period']==256 and data['review']['proposed']['max_period']==128
-    write(out/'Verified.json',dict(turns=7,final_points=1,executed_by='harness',efforts=[r['effort'] for r in turns],
+    write(out/'Verified.json',dict(turns=7,final_points=1,executed_by=executed_by,efforts=[r['effort'] for r in turns],
           literature_calls=lit['calls'],crossref_records=len(lit['checked']),reading_bounds=reading_bounds,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
           source=source,points=2,tip_modes=clicked['tip_modes'],second_image=follow['image_in_tool_result'],model=reading['model'],image_in_tool_result=reading['image_in_tool_result']))
-    print('Seven turns, chat execution, Max, A only, full phase and literature verified. Image block:',reading['image_in_tool_result'],flush=True)
+    print('Seven turns, result source, Max, A only, full phase and literature verified. Image block:',reading['image_in_tool_result'],flush=True)
 def run():
     key=os.environ.pop('DEEPSEEK_API_KEY','')
     assert key, 'No configured DeepSeek test key'

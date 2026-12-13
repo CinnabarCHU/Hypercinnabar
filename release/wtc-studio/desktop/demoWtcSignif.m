@@ -114,7 +114,10 @@ nbins=1000;
 wlc=zeros(length(scale),nbins);
 
 
-timedwaitbar(0,['Running Monte Carlo (significance)... (H=' checkhash ')'])
+% Report actual completed pairs. A cache hit returns before opening any UI.
+progress=studioProgress(mccount);
+closeProgress=onCleanup(@()progress.close()); %#ok<NASGU>
+nextUpdate=tic;
 for ii=1:mccount
     d1=rednoise(n,ar1(1),1);
     d2=rednoise(n,ar1(2),1);
@@ -132,8 +135,12 @@ for ii=1:mccount
             wlc(s,cd(jj))=wlc(s,cd(jj))+1;
         end
     end
-    timedwaitbar(ii/mccount)
+    if ii==mccount || toc(nextUpdate)>=.10
+        progress.update(ii);
+        nextUpdate=tic;
+    end
 end
+clear closeProgress
 
 
 for s=1:maxscale

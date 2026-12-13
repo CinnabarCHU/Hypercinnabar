@@ -192,9 +192,9 @@ def examples(ws,state,q,act):
             ts=[x for x,y in values]
             quality[label]=dict(samples=len(values),nonfinite=sum(not math.isfinite(v) for row in values for v in row),
                 repeated_ages=len(ts)-len(set(ts)),increasing=all(a<b for a,b in zip(ts,ts[1:])))
-        return dict(stage='needs_interval',quality=quality,native=native,resampled=False,computed=False,default_kyr=1,
+        return dict(stage='needs_interval',quality=quality,native=native,resampled=False,computed=False,default_kyr=etp[1][0]-etp[0][0],
             reason='两条记录覆盖相同的年龄范围，但采样时刻不同。WTC 需要相同的等间距年龄网格。',
-            proposal='默认沿用 ETP 的 1 kyr 网格，仅对 LR04 线性插值。请确认插值间隔。')
+            grid=dict(reference='La04 ETP',series='LR04',method='linear'))
     if not checked.exists() or json.loads(checked.read_text())!=native:
         raise ValueError('Run the sampling check on the previewed inputs first')
     dt=q['step_kyr']
