@@ -13,7 +13,10 @@ if strcmp(q.action,'refresh')
     listing=cellstr(ctx.listbox_acmain.String);
     result=struct('refreshed',true,'folder',ctx.edit_acfigmain_dir.String,...
         'etp_visible',any(contains(listing,'Example-La2004-1E.5T-1P-0-2000.txt')),...
-        'matched_visible',any(contains(listing,'LR04_0_2000ka_1kyr.txt')),...
+        'native_visible',any(contains(listing,'LR04_0_2000ka.txt')),...
+        'matched_visible',any(contains(listing,'LR04_0_2000ka_4kyr.txt')) && ...
+            any(contains(listing,'La2004_ETP_0_2000ka_4kyr.txt')),...
+        'resampled_visible',any(contains(listing,{'_1kyr.txt','_4kyr.txt'})),...
         'count',numel(listing),'china_visible',any(contains(listing,'Cheng2016.txt')),...
         'prepared_visible',any(contains(listing,'Cheng2016-mean_0_640-bin1.txt')),...
         'lr_visible',any(contains(listing,'LR04stack5320ka_0_640-rsp1.txt')));
@@ -42,6 +45,12 @@ if isRun
     end
     a=fullfile(workspace,names{1});b=fullfile(workspace,names{2});
     ctx=acgui.state(main);
+    if strcmp(q.dataset,'lr04_etp')
+        checkData(q,workspace);
+        left=load(a); right=load(b);
+        assert(isequal(left(:,1),right(:,1)) && (isequal(left(:,1),(0:4:2000)') || ...
+            isequal(left(:,1),(0:2000)')),'Expected the confirmed uniform sample grid.');
+    end
     ctx.data_name=char(a,b);ctx.unit='kyr';ctx.unit_type=2;
     ctx.MonZoom=1;ctx.main_unit_selection=0;ctx.lang_choice=0;
     base=fileparts(fileparts(mfilename('fullpath')));
@@ -237,7 +246,8 @@ print(wtc,fullfile(out,'WTC.svg'),'-dsvg','-painters');
 writeStudioPreview(wtc,fullfile(out,'WTC.png'),d.params);
 verifyPeriodWindow(wtc,d.params);
 if strcmp(d.dataset,'lr04_etp')
-    assert(isequal(age(:),(0:2000)') && isempty(points));
+    assert(isequal(age(:),(0:h.dt:2000)') && ismember(h.dt,[1 4]) && isempty(points));
+    result.step_kyr=h.dt;
     result.spectral_summary=studioBands(h);
     xwt_power=abs(h.Wxy/(h.sigmax*h.sigmay));xwt_ratio95=h.sig95;
     lr04=h.dat1y;etp=h.dat2y;

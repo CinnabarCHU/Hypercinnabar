@@ -1,5 +1,5 @@
 """Run the official DSH Web client in a dedicated macOS app window.
-All requests, drafts and tool results use the real three-turn Studio preset.
+All requests, drafts and tool results use the real four-turn Studio preset.
 """
 import hashlib,os,re,sys,subprocess as sp,json,time,shutil,signal,contextlib
 from pathlib import Path
@@ -112,6 +112,23 @@ def activate(which,chrome,matlab,page,token=None):
     page.wait_for_timeout(280)
     if page.evaluate("document.visibilityState")!='visible':
         raise RuntimeError('Harness is no longer visible on the desktop')
+def view_native(page):
+    # Keep the actual wide image in view while reading the reply. The only UI
+    # operation here is a scroll, and only if the composer hides part of it.
+    for _ in range(16):
+        box=page.evaluate("""() => {
+          const pic=[...document.images].filter(im=>im.complete && im.naturalHeight>0 &&
+            Math.abs(im.naturalWidth/im.naturalHeight-2.53)<.08 &&
+            im.getBoundingClientRect().width>220).at(-1)
+          if(!pic)return null
+          const r=pic.getBoundingClientRect()
+          if(r.top<86 || r.bottom>innerHeight-134)
+            pic.scrollIntoView({block:'center',behavior:'smooth'})
+          return [Math.round(r.width),Math.round(r.height)]
+        }""")
+        if box:return box
+        page.wait_for_timeout(125)
+    return None
 def film(page,chrome,matlab,sid):
     recorder=start()
     ts=time.monotonic()
@@ -127,7 +144,7 @@ def film(page,chrome,matlab,sid):
         claim_start=time.monotonic()
         t=now()
         write(root/'state/start.json',dict(id=sid,name=take.name,issued=t,deadline=t+20000,expires=t+900000))
-        last=None;focus=None
+        last=None;focus=None;preview=None
         while time.monotonic()-ts<905:
             if recorder.poll()!=None:raise RuntimeError('Screen recorder ended before the take')
             if (state/'focus.json').exists():
@@ -142,6 +159,10 @@ def film(page,chrome,matlab,sid):
                 if s['time']!=last:
                     last=s['time']
                     event('Step '+str(s['index']+1)+' '+s['stage'])
+                    if s['stage']=='preview':
+                        page.wait_for_timeout(500)
+                        preview=view_native(page)
+                        if preview:event('Native curves in chat')
                 if s['stage']=='done':break
                 if s['stage']=='failed':
                     detail=s['detail']
@@ -153,7 +174,10 @@ def film(page,chrome,matlab,sid):
     finally:
         stop(recorder)
         write(out/'Timing.json',events)
-        # Keep the validated unmarked result if a later model turn fails.
+        for name in ('Native.png','Native.json','Sampling.json'):
+            src=take/'Results'/name
+            if src.is_file():shutil.copyfile(src,out/name)
+        # Keep earlier deliverables if a later turn fails.
         if (take/'Results/01_WTC.json').exists():
             for ext in ['png','svg','mat','json']:
                 src=take/'Results'/('01_WTC.'+ext)
@@ -166,12 +190,18 @@ def film(page,chrome,matlab,sid):
     assert data.get('analysis_id') and not data.get('points')
     assert reading['analysis_id']==data['analysis_id'] and reading['answer'].strip()
     assert hashlib.sha256((results/'01_WTC.png').read_bytes()).hexdigest()==reading['image_sha256']
-    assert (take/'steps.log').read_text().count('Completed turn ')==3
+    assert (take/'steps.log').read_text().count('Completed turn ')==4
     shutil.copyfile(results/'Reading.json',out/'Reading.json')
     source=read(take/'source.json')
-    write(out/'Verified.json',dict(turns=3,body_px=body_px,changed_session=True,keep_harness_visible=True,
+    native=read(results/'Native.json')
+    check=read(results/'Sampling.json')
+    assert not native['resampled'] and not check['resampled'] and not check['computed']
+    assert native['sha256']==hashlib.sha256((results/'Native.png').read_bytes()).hexdigest()
+    assert check['default_kyr']==1 and source['step_kyr']==4 and source['aligned_rows']==501
+    assert data['parameters']['max_period']==256 and data['review']['proposed']['max_period']==128
+    write(out/'Verified.json',dict(turns=4,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
           source=source,points=0,model=reading['model'],image_in_tool_result=reading['image_in_tool_result']))
-    print('Three turns, unmarked WTC, matching image, image block:',reading['image_in_tool_result'],flush=True)
+    print('Four turns, 4 kyr WTC, matching image, image block:',reading['image_in_tool_result'],flush=True)
 def run():
     key=os.environ.pop('DEEPSEEK_API_KEY','')
     assert key, 'No configured DeepSeek test key'

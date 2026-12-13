@@ -86,8 +86,10 @@ w=findall(h.figwave,'Type','axes','Tag','AcycleWTCGrid');
 assert(isscalar(x)&&isscalar(w)&&isequal(x.XLim,w.XLim)&&isequal(x.YLim,w.YLim));
 assert(max(abs(x.Position([1 3])-w.Position([1 3])))<.001);
 assert(isempty(findall(x,'Tag','PickedXWT')) && isempty(findall(w,'Tag','PickedWTC')));
-assert(isequal(x.XLim,[0 2000]) && isequal(h.t(:),(0:2000)'));
+assert(d.params.min_period==8 && d.params.max_period==256 && h.dt==4);
+assert(all(ismember([3 8],x.YTick)) && all(ismember([3 8],w.YTick)));
+assert(isequal(x.XLim,[0 2000]) && isequal(h.t(:),(0:4:2000)'));
 assert(isequaln(get(findall(x,'Type','image'),'CData'),log2(abs(h.Wxy/(h.sigmax*h.sigmay)))));
 assert(isequaln(get(findall(w,'Type','image'),'CData'),h.Rsq));
-disp('Balanced spectra, zero marked points, 2001 matched ages verified.')
+disp('Balanced spectra, zero marked points, 501 matched ages verified.')
 end

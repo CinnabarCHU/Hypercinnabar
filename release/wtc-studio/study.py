@@ -12,11 +12,11 @@ M='LR04stack5320ka_0_640-rsp1.txt'
 PAIRS={'china_lr04':[C,M], 'china':[C,'La04_precession.txt'],
        'lr04':['LR04stack5320ka_0_2600-rsp1.txt','La04_obliquity.txt']}
 ETP='Example-La2004-1E.5T-1P-0-2000.txt'
-ALIGNED='LR04_0_2000ka_1kyr.txt'
+CLIPPED='LR04_0_2000ka.txt'
 VERSION='dcba4279168745b563e0535b954297023dd62fc7'
 INPUTS={LR:'230d5614c5b5ccdcbac32f45667210feac2f35131f12daaa17445ee16f972e35',
         ETP:'9653ac0d10ea7e4bad40afd4b553bacc3901b9c38e88b3da598e12f23565354f'}
-PAIRS['lr04_etp']=[ALIGNED,ETP]
+PAIRS['lr04_etp']=[CLIPPED,ETP]
 def digest(blob):return hashlib.sha256(blob).hexdigest()
 def safe(ws,n):
     if not isinstance(n,str) or not re.fullmatch(r'[\w][\w .()-]{0,130}\.txt',n) or (ws/n).is_symlink():
@@ -81,13 +81,13 @@ def obtain(ws,url):
     table(ws,XY,rows)
     return dict(source=NOAA,doi='10.25921/xv05-8s73',retrieval=retrieval,
         sha256=DIGEST,raw_file=RAW,series_file=XY,rows=len(rows),unique_ages=len(set(t for t,y in rows)))
-def manual_check(ws,files,end):
+def manual_check(ws,files,end,step=1):
     if len(files)!=2 or files[0]==files[1]:raise ValueError('需要两个不同的文件。')
     hd=[]
     for n in files:
         rows,h=read_xy(ws,n);hd.append(h)
-        if len(rows)!=end+1 or any(abs(t-j)>1e-8 for j,(t,y) in enumerate(rows)):
-            raise ValueError(f'{n} 需要从 0 到 {end} ka、年龄递增、每 1 kyr 一行、无缺值和重复年龄。')
+        if end%step or len(rows)!=end//step+1 or any(abs(t-step*j)>1e-8 for j,(t,y) in enumerate(rows)):
+            raise ValueError(f'{n} 需要从 0 到 {end} ka、年龄递增、每 {step} kyr 一行、无缺值和重复年龄。')
         if len(set(y for _,y in rows))<2:raise ValueError('常值序列不能分析：'+n)
     if hd[0]==hd[1]:raise ValueError('两列记录完全相同，请检查。')
     return hd
@@ -129,39 +129,85 @@ def catalog(ws):
         'china':{'source':NOAA,'downloaded':(ws/RAW).is_file(),'title':'Cheng et al. (2016), four-cave δ18O composite'},
         'LR04':{'native':LR,'age_ka':[0,5320]},'pairs':PAIRS}
 
-def examples(ws,state,q):
+def native_plot(segment,etp,dest):
+    # Render data on the original age coordinates. Never launch a GUI backend.
+    from matplotlib import rc_context
+    from matplotlib.figure import Figure
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    with rc_context({'path.simplify':False,'font.family':'DejaVu Sans','axes.unicode_minus':True}):
+        fig=Figure(figsize=(10,3.95),dpi=150,facecolor='white')
+        FigureCanvasAgg(fig)
+        a,b=fig.subplots(2,1,sharex=True)
+        fig.subplots_adjust(left=.058,right=.968,top=.889,bottom=.185,hspace=.54)
+        for ax,rows,label,color in [(a,segment,'LR04    δ¹⁸O (‰)','#06576e'),(b,etp,'La04 ETP','#96451a')]:
+            x,y=zip(*rows)
+            ax.plot(x,y,color=color,lw=.84)
+            ax.set_xlim(0,2000)
+            ax.set_axisbelow(True)
+            ax.grid(axis='x',lw=.6,color='#dbe3e8')
+            ax.spines[['top','right','left']].set_visible(False)
+            ax.spines['bottom'].set_color('#aab7bf')
+            ax.tick_params(length=0,labelsize=13,pad=6,colors='#243741')
+            ax.set_title(label,loc='left',color=color,fontsize=16,fontweight='bold',pad=7)
+            ax.set_title(f'n = {len(rows):,}',loc='right',fontsize=13,color='#536977',pad=7)
+        a.set_yticks([3,4,5])
+        b.set_yticks([-2,0,2,4])
+        b.set_xticks(range(0,2001,250))
+        b.set_xlabel('Age (ka)',fontsize=14,color='#243741',labelpad=5)
+        fig.savefig(dest,format='png')
+        fig.clear()
+
+def examples(ws,state,q,act):
     folder=state.parent/'inputs'
-    paths=PAIRS['lr04_etp']
     for name,expected in INPUTS.items():
         raw=(folder/name).read_bytes()
         if digest(raw)!=expected:raise ValueError('Changed Acycle example '+name)
-        emit(ws,name,raw)
+        if act=='prepare':emit(ws,name,raw)
+        elif digest(safe(ws,name).read_bytes())!=expected:raise ValueError('Example changed after preview')
     lr,_=read_xy(ws,LR)
     etp,_=read_xy(ws,ETP)
     segment=[(t,y) for t,y in lr if 0<=t<=2000]
     if len(segment)!=1251 or segment[0][0]!=0 or segment[-1][0]!=2000:raise ValueError('Unexpected LR04 domain')
     step=sorted(set(u[0]-v[0] for v,u in zip(segment,segment[1:])))
     if step!=[1,2,2.5] or [t for t,_ in etp]!=list(range(2001)):raise ValueError('Unexpected age grid')
-    meta=dict(dataset='lr04_etp',grid_ka=[0,2000,1],expected_files=paths,
-        source=dict(upstream=VERSION,examples=json.loads((folder/'examples.json').read_text()),
-                    lr04_native_rows=len(lr),lr04_clipped_rows=len(segment),lr04_spacing_kyr=step,
-                    etp_rows=len(etp),aligned_rows=2001,age_ka=[0,2000],step_kyr=1,
-                    procedure='Acycle Examples. Clip LR04 to 0–2000 ka. Linear LR04 interpolation on the existing La04 ETP grid. No extrapolation, no inversion.'),
-        proposal='使用 Acycle 自带的 LR04 和 La04 ETP，在 0–2000 ka 内按 ETP 的 1 kyr 网格对齐，只对 LR04 线性插值。')
-    if q.get('_choice')!='auto':return meta|dict(stage='needs_choice')
-    at=interpolator(segment)
-    table(ws,'LR04_0_2000ka.txt',segment)
-    table(ws,ALIGNED,[(j,at(j)) for j in range(2001)])
-    checks=manual_check(ws,paths,2000)
-    record=dict(files=paths,sha256=checks,mode='auto',rows=2001)
-    log=state/'prepared-lr04_etp.json'
-    reused=log.exists()
-    if reused and json.loads(log.read_text())!=record:raise ValueError('Input identity changed')
-    if not reused:log.write_text(json.dumps(record))
-    return meta|dict(stage='ready',record=record,reused=reused)
+    if act=='prepare':table(ws,CLIPPED,segment)
+    clip,clip_hash=read_xy(ws,CLIPPED)
+    if clip!=segment:raise ValueError('Clipped LR04 values have changed')
+    native=dict(dataset='lr04_etp',files=[CLIPPED,ETP],hashes=[clip_hash,INPUTS[ETP]],
+                rows=[len(clip),len(etp)],age_ka=[0,2000],intervals_kyr=[step,[1]])
+    source=dict(upstream=VERSION,examples=json.loads((folder/'examples.json').read_text()),
+                lr04_native_rows=len(lr),lr04_clipped_rows=len(clip),lr04_spacing_kyr=step,
+                etp_rows=len(etp),age_ka=[0,2000],etp_spacing_kyr=1)
+    checked=state/'checked-lr04_etp.json'
+    if act=='prepare':
+        checked.unlink(missing_ok=True)
+        return dict(stage='native',source=source,native=native,resampled=False)
+    if act!='run':raise ValueError('Expected the WTC sampling check or a confirmed interval')
+    common=[t for t,y in clip]==[t for t,y in etp] and len(step)==1
+    if common:raise ValueError('The two original time grids unexpectedly match')
+    if 'step_kyr' not in q:
+        checked.write_text(json.dumps(native))
+        return dict(stage='needs_interval',native=native,resampled=False,computed=False,default_kyr=1,
+            reason='两条记录覆盖相同的年龄范围，但采样时刻不同。WTC 需要相同的等间距年龄网格。',
+            proposal='默认沿用 ETP 的 1 kyr 网格，仅对 LR04 线性插值。请确认插值间隔。')
+    if not checked.exists() or json.loads(checked.read_text())!=native:
+        raise ValueError('Run the sampling check on the previewed inputs first')
+    dt=q['step_kyr']
+    if type(dt) is not int or dt not in (1,4):raise ValueError('Invalid WTC interval')
+    grid=range(0,2001,dt)
+    at=interpolator(clip)
+    paths=[f'LR04_0_2000ka_{dt}kyr.txt',ETP if dt==1 else f'La2004_ETP_0_2000ka_{dt}kyr.txt']
+    table(ws,paths[0],[(j,at(j)) for j in grid])
+    if dt!=1:table(ws,paths[1],etp[::dt])
+    checks=manual_check(ws,paths,2000,dt)
+    raw_ages={t for t,_ in clip}
+    source.update(step_kyr=dt,aligned_rows=len(grid),lr04_interpolated=sum(j not in raw_ages for j in grid),
+                  procedure='LR04 linear interpolation directly from native samples. ETP at matching original ages. No extrapolation, inversion or added filter.')
+    record=dict(files=paths,sha256=checks,step_kyr=dt,rows=len(grid))
+    return dict(stage='ready',record=record,source=source,grid_ka=[0,2000,dt])
 
 def prepare(ws,state,q,act):
-    if q['dataset']=='lr04_etp':return examples(ws,state,q)
+    if q['dataset']=='lr04_etp':return examples(ws,state,q,act)
     key=q['dataset']; end=2600 if key=='lr04' else 640
     paths=PAIRS[key]
     meta={'dataset':key,'expected_files':paths,'grid_ka':[0,end,1],'workspace':str(ws)}

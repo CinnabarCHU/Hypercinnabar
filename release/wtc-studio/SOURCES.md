@@ -1,14 +1,22 @@
 # WTC Studio · LR04 与 La04 ETP
 
-本场用 Acycle 3.1.1 自带样例，演示到第一次出图和 DeepSeek 解读。画面保留两条时序、交叉小波功率 XWT 和小波相干 WTC，年龄向右增大。没有选点、人工标注或结果重绘。录制入口是独立测试分支的 macOS 工作流。
+本场用 Acycle 3.1.1 自带样例，演示到第一次出图和 DeepSeek 解读。画面保留两条时序、交叉小波功率 XWT 和小波相干 WTC，年龄向右增大。录制入口是独立测试分支的 macOS 工作流。
 
-- [LR04stack5320ka.txt](https://github.com/mingsongli/acycle/blob/dcba4279168745b563e0535b954297023dd62fc7/data/Examples/LR04stack5320ka.txt) 对应 [Lisiecki & Raymo, 2005](https://doi.org/10.1029/2004PA001071)。从原始 2,115 行取 0–2,000 ka 的 1,251 行，原始步长为 1、2、2.5 kyr。保持原符号，线性插值到 1 kyr，不外推。LR04 的年代模型用过天文调谐。
+- [LR04stack5320ka.txt](https://github.com/mingsongli/acycle/blob/dcba4279168745b563e0535b954297023dd62fc7/data/Examples/LR04stack5320ka.txt) 对应 [Lisiecki & Raymo, 2005](https://doi.org/10.1029/2004PA001071)。从原始 2,115 行取 0–2,000 ka 的 1,251 行，原始步长为 1、2、2.5 kyr。第一轮仅截取，不插值或反转符号。LR04 的年代模型用过天文调谐。
 - [Example-La2004-1E.5T-1P-0-2000.txt](https://github.com/mingsongli/acycle/blob/dcba4279168745b563e0535b954297023dd62fc7/data/Examples/Example-La2004-1E.5T-1P-0-2000.txt) 是 Acycle 的 La2004 0–2 Ma ETP 样例。使用样例现有的 2,001 个值。天文解见 [Laskar et al., 2004](https://doi.org/10.1051/0004-6361:20041335)。
 - 优先读取 Light 包内样例。缺少的文件从同一版本的上游样例目录获取。两条路径均按 study.py 中的 SHA-256 校验。
 
+
+## 采样与参数确认
+
+1. 先读入样例并裁剪到相同时间范围。用无界面的绘图后端把 1,251 和 2,001 个观测值画在两条共享年龄轴的曲线上，直接在聊天中展示。Acycle 只刷新工作目录。
+2. 首次请求 WTC 时检查两条记录的年龄网格。LR04 的间距不固定。先报告这个问题，建议沿用 ETP 的 1 kyr 网格，等待用户确定间隔。此时尚未执行插值或打开参数窗。
+3. 输入框提交 4 kyr 的明确选择后，直接从第一次截取的原始数据映射到 0、4、…、2,000 ka，共 501 个时刻。LR04 其中 401 个值为原始观测，100 个经相邻观测线性插值得到。ETP 各时刻已有原值，按原始网格每四行取一行。不外推，也不经过中间 1 kyr 插值或额外滤波。较粗采样可能带来混叠，尤其要谨慎解释靠近 8 kyr 奈奎斯特周期的结构。
+4. 在真实参数窗内依次把 MC pairs 从 300 调为 500，Min 从 16 调为 8 kyr，Max 从 128 调为 256 kyr，WTC 相位箭头显示门槛从 0.70 调为 0.65。脚本触发 Run by myself 按钮回调。出图后再向 DeepSeek 发送解读问题，提供本次 WTC 图和相同矩阵的分带统计。
+
 ## 结果及复核
 
-LR04 在前，ETP 在后。采用 Acycle 的 [Grinsted, Moore & Jevrejeva, 2004](https://doi.org/10.5194/npg-11-561-2004) 方法，Morlet 参数 6，补零，尺度步长 0.1 octave。脚本在参数窗把模拟对数从 300 改为 500，显示下限 4 改为 8 kyr，WTC 相位箭头显示门槛从 0.70 改为 0.65。显示上限 128 kyr。随机种子 20261216。
+LR04 在前，ETP 在后。采用 Acycle 的 [Grinsted, Moore & Jevrejeva, 2004](https://doi.org/10.5194/npg-11-561-2004) 方法，Morlet 参数 6，补零，尺度步长 0.1 octave。随机种子 20261216。8–256 kyr 是两幅谱图的显示范围。实际周期采样见 WTC.mat 的 period。
 
 XWT 显示 log2(|Wxy|/(σx σy))。WTC 显示平方相干 R²。两面板各有色标和逐点 95% 黑色等值线。XWT 对应 AR(1) 红噪声解析阈值，WTC 对应 AR(1) Monte Carlo 阈值。淡色边缘受边界影响。相位按 arg(W1 × conj(W2)) 计算。MAT 文件含原始对齐数列、两个矩阵、各自的阈值比以及 COI。WTC.mat 中的 phase 以弧度计，xwt_power 为取对数前的归一化交叉功率。
 
@@ -16,8 +24,8 @@ Bands.json 统计 18–24、36–46 和 80–120 kyr 各频带中 period ≤ COI
 
 ## 录制
 
-DeepSeek Harness Web 在独立 Chrome 窗口中运行，正文 16 px。脚本经会话输入框提交三条请求，第二轮触发 MATLAB 原有按钮回调，第三轮将同次运行的 PNG 图像块和分带统计提供给 DeepSeek。Timeseries 保留在 720p 的主菜单，Bivariate 移到 More。没有开启 Finder 或 MATLAB 主桌面。公开输出仅含演示的可见画面、示例分析结果、核验摘要和最后一条公开回答，不上传用户配置或完整会话日志。
+DeepSeek Harness Web 在独立 Chrome 窗口中运行，正文 16 px。脚本经会话输入框提交四条请求，第三轮触发 MATLAB 原有按钮回调，第四轮将同次运行的 PNG 图像块和分带统计提供给 DeepSeek。Timeseries 保留在 720p 的主菜单，Bivariate 移到 More。没有开启 Finder 或 MATLAB 主桌面。公开输出仅含演示的可见画面、示例分析结果、核验摘要、采样建议和读图回答，不上传用户配置或完整会话日志。
 
-旧版石笋与 LR04 的 1080p 录制和源文件可按 [cb4ea783](https://github.com/CinnabarCHU/Hypercinnabar/tree/cb4ea783c12e7e4deb2fb78e921fc37ca3f11a20/release/wtc-studio) 追溯。上一个 720p 版本为 [9ac2d89f](https://github.com/CinnabarCHU/Hypercinnabar/tree/9ac2d89f307c0fde4470c28349f0065dbefb5ef5/release/wtc-studio)。
+先前的 [1 kyr 样例实录代码](https://github.com/CinnabarCHU/Hypercinnabar/tree/33340e644228a352863d537bf8f5ef26cc21e249/release/wtc-studio) 另行保留。旧版石笋与 LR04 的 1080p 录制和源文件可按 [cb4ea783](https://github.com/CinnabarCHU/Hypercinnabar/tree/cb4ea783c12e7e4deb2fb78e921fc37ca3f11a20/release/wtc-studio) 追溯。上一个 720p 版本为 [9ac2d89f](https://github.com/CinnabarCHU/Hypercinnabar/tree/9ac2d89f307c0fde4470c28349f0065dbefb5ef5/release/wtc-studio)。
 
 Crosswavelet and wavelet coherence software were provided by A. Grinsted. 小波相干代码的 MIT 许可与署名保留在 MATLAB 文件中。其他许可见 LICENSE、运行时和各源文件。

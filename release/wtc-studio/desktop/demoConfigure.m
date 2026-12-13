@@ -19,7 +19,11 @@ set(h.checkbox1,'Value',q.padding);
 names=h.popupmenu3.String;if ischar(names),names=cellstr(names);end
 idx=find(strcmp(names,q.palette),1);assert(~isempty(idx),'Invalid palette.');
 set(h.popupmenu3,'Value',idx);
-set(h.edit8,'String','4 8 16 23 41 64 100 128 256');
+if strcmp(q.dataset,'lr04_etp')
+    set(h.edit8,'String','8 16 23 41 64 100 128 256');
+else
+    set(h.edit8,'String','4 8 16 23 41 64 100 128 256');
+end
 set(h.uipanel3,'Title','Run');
 set(h.checkbox7,'Visible','off');
 set(h.pushbutton2,'String','Run by myself','Visible','on','Enable','off',...

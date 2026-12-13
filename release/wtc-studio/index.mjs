@@ -1,4 +1,4 @@
-/** Scoped DeepSeek Harness plugin for one explicitly started, three-message take. */
+/** Scoped DeepSeek Harness plugin for one explicitly started, four-message take. */
 import {createHash,randomUUID} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,writeFileSync,renameSync,rmSync,copyFileSync,appendFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -6,7 +6,7 @@ import {setTimeout as sleep} from 'node:timers/promises'
 import {attachOutputs,deliveryConfig,renderResult} from './attachments.mjs'
 import {bridge} from './transport.mjs'
 export const name='acycle-wtc-live'
-export const inject=['tools','systemPrompt','userQuestions','agents','wtcLiveKeyboard']
+export const inject=['tools','systemPrompt','agents','wtcLiveKeyboard']
 const read=p=>JSON.parse(readFileSync(p,'utf8'))
 function save(path,obj){
  const tmp=path+'.'+randomUUID()+'.tmp'
@@ -15,14 +15,16 @@ function save(path,obj){
 }
 const digest=v=>createHash('sha256').update(v).digest('hex')
 const owner=a=>digest(String(a.session?.id??a.id))
-const actions=['examples','run','interpret']
-const labels=['调取样例并对齐','参数确认与运算','阅读原图与解释']
+const actions=['examples','check','run','interpret']
+const labels=['截取样例并显示原始曲线','检查 WTC 输入','按确认的间隔对齐并运行','解读 WTC']
 const prompt=[
- '你是 Acycle WTC LIVE 的科研助手。三次请求通过会话的输入框发送。每次按委托调用 acycle_wtc_demo 一次，基于本轮实际返回作答并结束本轮，不要预演下一轮。只对“准备”用 ready。',
- '取样例和对齐用 examples，回答来源、区间和处理方法。打开参数并计算用 run，脚本在真实参数窗触发 Run by myself 回调，返回后保留 presentation.display_markdown 原图和附件，简述实际使用的参数，本轮不提前解读。',
- '要求读图用 interpret，工具会重取同一次分析的图片和按频带汇总的统计值。根据原图识别结构，用数据核对。若未收到可读的图片则披露，仅按数值解读。不要重新运算、选点、改图或反问。',
- '注意年龄向右变老，讨论演化时由右向左读。XWT 和 WTC 的颜色及显著性各自独立。黑线为逐点 95% 等值线，淡色边缘需避开。汇总的占比是影响锥内时频格点比例，不能当作时间比例或全图显著性。LR04 年代含天文调谐，避免独立因果推断。',
- '请用简洁中文，前两轮每轮两句以内，读图分三四个短段，不超过 260 个汉字。不要显示路径、参数键名、日志或措辞模板，不输出推理草稿。'
+ '你是 Acycle WTC LIVE 的科研助手。每次按当前请求调用 acycle_wtc_demo 一次，再根据工具返回用中文回答。每轮独立结束，不预演下一步。仅对“准备”用 ready。',
+ '读取和展示样例时用 examples。简述区间和各自样本量，说明两条曲线共用年龄轴、仍按原始采样。将 presentation.display_markdown 中的图片作为独立一段放在回答末尾，确保可以在聊天里直接看到曲线。',
+ '第一次收到做 WTC 的要求时调用 check，检查原始采样。若返回 needs_interval，说明实际间距及为何必须先统一网格，说明默认的插值方法和间隔，最后用一句自然的问句请用户确认间隔。等用户回答再执行。',
+ '只有用户指定了插值间隔才用 run。工具会按本轮确认的间隔处理原始序列并打开参数窗，录制脚本在参数窗执行手动调整和 Run by myself 回调。结果返回后简述实际间隔、样本数和周期范围，保留 presentation.display_markdown 中的结果图和附件。等用户问到时再解读。',
+ '用户请你解释 WTC 时用 interpret，结合这次运算的图和分带统计解读。以最下方的 WTC 面板为准。如果没有收到可读的图片请说明只用了统计量。',
+ '年龄向右变老，演化过程从右往左读。黄色表示较高相干，黑色曲线是逐点 95% 显著性等值线，左右浅色区有边缘效应。统计比例以影响锥内有效时频格点为分母，不能解读为持续时间或全图显著性。注意 LR04 年代使用过天文调谐。',
+ '前三次回复各用两三句，解读分三四个短段，限 260 个汉字。使用简洁的中文。不要在正文中显示文件路径、内部键名、日志或推理草稿。'
 ].join('\n')
 const schema={type:'object',additionalProperties:false,properties:{action:{type:'string',enum:['ready',...actions],description:'按当前请求选择。每一轮只执行一次。'}}}
 const pending=a=>Boolean(a.inbox?.nextTurn?.length||a.inbox?.nextStep?.length)
@@ -60,7 +62,7 @@ function finish(t,err){
  if(t.finished)return
  t.finished=true
  t.cancel.abort()
- const message=err?(err.message||String(err)):'三轮完成。所有结果已保存在本次目录。'
+ const message=err?(err.message||String(err)):'四轮完成。所有结果已保存在本次目录。'
  if(err)save(join(t.dir,'state','STOP'),{at:Date.now()})
  status(t,err?'failed':'done',message)
 }
@@ -69,25 +71,6 @@ async function bridgeCall(t,opts,signal){
  const out=await bridge(t.cfg,{...opts,_owner:t.id},signal??t.cancel.signal)
  check(t)
  return out
-}
-// Only the questions owned by this plugin can time out to the script.
-// No permissions, provider prompts or unrelated dialogs are answered.
-async function cue(t,ctx,exec,title,description,seconds){
- const timer=new AbortController()
- const signal=AbortSignal.any([exec.signal,t.cancel.signal,timer.signal])
- const q={id:'rec_choice',header:title,question:description,
-   options:[{label:'继续',description:'执行事先选定的录制步骤'},{label:'停止演示',description:'不再发送下一条演示请求'}]}
- let timeout
- try{
-   const answer=Promise.resolve().then(()=>ctx.userQuestions.ask({questions:[q],agent:exec.agent,signal}))
-   const reply=await Promise.race([answer,new Promise(resolve=>{timeout=setTimeout(()=>resolve('auto'),seconds*1000)})])
-   if(reply!=='auto' && reply?.answers?.[0]?.selected?.[0]!=='继续')throw Error('已在录制提示中停止。')
- }catch(err){
-   if(err.code!=='NO_PROVIDER')throw err
-   await pause(t,seconds*1000)
- }finally{clearTimeout(timeout);timer.abort()}
- exec.signal.throwIfAborted()
- check(t)
 }
 function snapshot(t,v,base){
  const dir=join(t.dir,'Results')
@@ -106,29 +89,55 @@ async function work(t,ctx,exec){
  const dataset='lr04_etp'
  if(t.index===0){
    await bring(t,'matlab')
-   const v=await call({action:'prepare',dataset,_choice:'auto',show_workspace:true})
-   if(v.stage!=='ready'||!v.workspace_display?.refreshed||!v.workspace_display.etp_visible||
-      !v.workspace_display.matched_visible||v.record?.rows!==2001||v.source?.lr04_clipped_rows!==1251)
-      throw Error('Acycle 样例、工作区和对齐网格未通过核验。')
-   save(join(t.dir,'source.json'),v.source)
-   await pause(t,3200*t.pace)
+   const v=await call({action:'prepare',dataset,show_workspace:true})
+   const view=v.workspace_display
+   if(v.stage!=='native'||v.resampled||!view?.refreshed||!view.etp_visible||
+      !view.native_visible||view.resampled_visible||v.native.rows.join()!=='1251,2001')
+      throw Error('首轮需要两条保留原始采样的样例。')
+   const folder=join(t.dir,'Results')
+   mkdirSync(folder,{recursive:true})
+   const nativePath=join(folder,'Native.png')
+   copyFileSync(v.artifacts.png,nativePath)
+   await pause(t,1500*t.pace)
    await bring(t,'chat')
-   return {dataset,source:v.source,inputs:v.record.files,preparation:v.proposal,stage:'aligned'}
+   const delivered=await attachOutputs(ctx,v,t.cfg.workspace,exec,{...deliveryConfig(t.cfg),presentOutputs:false})
+   const image=delivered.presentation?.images?.[0]
+   if(!image?.attachment||image.original_sha256!==digest(readFileSync(nativePath)))
+       throw Error('原始曲线与会话附件不一致。')
+   t.native={...v.native,sha256:image.original_sha256,resampled:false}
+   save(join(folder,'Native.json'),t.native)
+   return {action:'examples',source:'Acycle Examples',series:['LR04','La04 ETP'],age_ka:v.native.age_ka,
+     original_rows:v.native.rows,shared_age_axis:true,resampled:false,presentation:delivered.presentation}
  }
  if(t.index===1){
-   await cue(t,ctx,exec,'小波相干 · 参数确认','LR04 × La04 ETP，0–2000 ka，间距 1 kyr。3 秒后打开 Acycle 参数窗。',3)
+   const v=await call({action:'run',dataset})
+   if(!t.native||v.stage!=='needs_interval'||v.default_kyr!==1||v.computed||v.resampled||
+      v.native.hashes.join()!==t.native.hashes.join())throw Error('采样检查失败。')
+   t.checked={action:'check',stage:v.stage,LR04_kyr:v.native.intervals_kyr[0],ETP_kyr:v.native.intervals_kyr[1],
+     computed:false,resampled:false,reason:v.reason,default_kyr:v.default_kyr,proposal:v.proposal}
+   return t.checked
+ }
+ if(t.index===2){
+   const requested=Number(t.confirmedText?.match(/(\d+)\s*kyr\b/i)?.[1])
+   if(!t.checked||requested!==4)throw Error('本场须先在会话中确认 4 kyr 的间隔。')
+   status(t,'resampling','按本轮确认的间隔从原始样例生成共同网格。')
    await bring(t,'matlab')
-   const review=await call({action:'run',dataset,_choice:'auto',review:true,show_result:true})
+   const review=await call({action:'run',dataset,step_kyr:requested,min_period:16,max_period:128,review:true,show_result:true})
+   const prep=review.preparation
+   if(prep?.source?.step_kyr!==requested||prep.record?.rows!==501||!prep.workspace_display?.matched_visible||
+       review.current?.max_period!==128)throw Error('参数窗与确认的输入不符。')
+   save(join(t.dir,'source.json'),prep.source)
    if(review.stage!=='awaiting_review'||review.computed||!review.review_id)throw Error('没有收到本次参数窗口。')
    t.job=review.review_id
+   status(t,'review','确认 Acycle 参数。')
    await pause(t,1800*t.pace)
    await bring(t,'matlab')
-   status(t,'working','在参数窗输入 500、8 和 0.65，等待 MATLAB 完成。')
+   status(t,'working','在参数窗输入 500、8、256 和 0.65，等待 MATLAB 完成。')
    const confirmation=await call({action:'movie_edit',job:t.job})
    if(!confirmation.manual_callback||confirmation.job!==t.job)throw Error('按钮回执与当前分析不一致。')
    const v=await call({action:'collect',_review_id:t.job})
-   if(v.analysis_id!==t.job||v.n!==2001||v.parameters?.monte_carlo!==500||
-      v.parameters?.min_period!==8||v.parameters?.max_period!==128||v.parameters?.phase_threshold!==.65||
+   if(v.analysis_id!==t.job||v.n!==501||v.step_kyr!==requested||v.parameters?.monte_carlo!==500||
+      v.parameters?.min_period!==8||v.parameters?.max_period!==256||v.parameters?.phase_threshold!==.65||
       v.selection_count!==0||v.spectral_summary?.bands?.length!==21||!v.artifacts?.svg)
       throw Error('本次参数、频带摘要或运算结果未通过核验。')
    snapshot(t,v,'01_WTC')
@@ -141,15 +150,15 @@ async function work(t,ctx,exec){
        throw Error('首张图与聊天附件不匹配。')
    t.figure={image:image.attachment,sha256:image.original_sha256,summary:v.spectral_summary}
    return {analysis_id:v.analysis_id,parameters:v.parameters,series:[v.series_1,v.series_2],
-     n:v.n,selection_count:0,presentation:delivered.presentation,review:v.review}
+     n:v.n,step_kyr:requested,preparation:prep.source.procedure,presentation:delivered.presentation,changes:v.review.human_changes}
  }
- if(t.index===2&&t.figure){
+ if(t.index===3&&t.figure){
    const path=join(t.dir,'Results','01_WTC.png')
    if(!t.job||digest(readFileSync(path))!==t.figure.sha256)throw Error('图像已改变。')
    status(t,'working','读入同次计算的首张原图和影响锥内的分带统计。')
    return {action:'interpret',analysis_id:t.job,figure_attachment:t.figure.image,sha256:t.figure.sha256,
      summary:t.figure.summary,age_axis:'0–2000 ka, older on the right',series:['LR04','La04 ETP'],
-     note:'Same unmarked analysis. Contours show pointwise 95% thresholds. Exclude pale edge areas. No new computation.'}
+     note:'WTC is the bottom panel. Black contours mark the pointwise 95% threshold. Exclude the pale edges. Age spacing 4 kyr.'}
  }
  throw Error('本场没有下一步。')
 }
@@ -195,6 +204,7 @@ async function sendThroughComposer(t,a,text){
     if(user){
       if(!d.ready||messageText(user.data)!==text)throw Error('会话已收到另一条消息。自动输入停止。')
       t.outbound=user.data.id
+      if(t.index===2 && text===t.prompts[t.index])t.confirmedText=messageText(user.data)
       t.typing=null
       note(t,'本轮文字已通过目标会话的输入框提交。')
       return before
@@ -231,7 +241,7 @@ function recordReading(t,a,before){
 async function direct(t,a){
  status(t,'running','会话已连接。即将发送第一条演示请求。')
  await pause(t,1100)
- if(t.prompts.length!==3)throw Error('本场只接受三轮请求。')
+ if(t.prompts.length!==actions.length)throw Error('本场需要四条请求。')
  for(t.index=0;t.index<actions.length;t.index++){
    check(t)
    await bring(t,'chat')
@@ -241,21 +251,30 @@ async function direct(t,a){
      check(t)
      if(!t.bound()||a.status!=='idle'||pending(a))throw Error('演示会话已有其他消息，已停止自动发送。')
      const msg=attempt===0?t.prompts[t.index]:'请现在调用一次 acycle_wtc_demo，执行 '+actions[t.index]+'，等工具返回后再回答。'
-     status(t,'running',String(t.index+1)+'/3  '+labels[t.index]+(attempt?'（补发工具提示）':''))
+     status(t,'running',String(t.index+1)+'/4  '+labels[t.index]+(attempt?'（补发工具提示）':''))
      const before=await sendThroughComposer(t,a,msg)
      await a.whenIdle()
      check(t)
      settled(a,before)
      if(t.task){
        await t.task
-       if(t.index===2)recordReading(t,a,before)
+       if(t.index===0)status(t,'preview','在聊天中展示原始曲线。')
+       if(t.index===1){
+         const reply=a.session.snapshotEvents(before).filter(e=>e.type==='assistant/message').at(-1)?.data?.message
+         const answer=messageText(reply)
+         if(!answer)throw Error('未收到采样建议。')
+         save(join(t.dir,'Results','Sampling.json'),{...t.checked,
+           answer:answer.replace(/https?:\/\/\S+/g,'[链接]').replace(/sk-[\w-]{10,}/g,'[已隐藏]')})
+         status(t,'suggestion','等待选择采样间隔。')
+       }
+       if(t.index===3)recordReading(t,a,before)
        note(t,'Completed turn '+(t.index+1));break
      }
      if(attempt)throw Error('模型没有调用请求的工具，已停止。')
    }
-   if(t.index<2)await pause(t,1000*t.gap)
+   if(t.index<actions.length-1)await pause(t,1000*(t.gap+(t.index<2?2:0)))
  }
- status(t,'working','停在首张合并图与读图回答，保留全部未标记数据。')
+ status(t,'working','保留首张合并图与读图回答。')
  await pause(t,1000*t.hold)
  finish(t)
 }
@@ -357,7 +376,7 @@ export async function apply(ctx,config){
    }
  })
  ctx.on('dispose',()=>{clearInterval(scan);for(const c of connections.values())dispose(c)})
- ctx.tools.register({name:'acycle_wtc_demo',description:'Acycle WTC LIVE 会话专用。按当前问题选择 examples 调取样例并对齐、run 运行 WTC、interpret 读入刚才的图和时频统计。空闲时 ready 表示选择这条会话。',parameters:schema,
+ ctx.tools.register({name:'acycle_wtc_demo',description:'Acycle WTC LIVE 会话专用。按当前问题选择 examples 展示原始样例、check 首次请求 WTC 时检查采样、run 确认间隔后运行 WTC、interpret 读图。空闲时 ready 表示选择这条会话。',parameters:schema,
    output:{schema:{type:'object',additionalProperties:true},render:renderResult},
    async execute(args,exec){
      const c=connections.get(owner(exec.agent))

@@ -12,19 +12,20 @@ switch q.action
             'This review is no longer active.');
         f=w.ui; h=acgui.state(f);
         figure(f); drawnow;
-        assert(strcmp(h.edit1.String,'LR04_0_2000ka_1kyr.txt') && ...
-            strcmp(h.edit2.String,'Example-La2004-1E.5T-1P-0-2000.txt'),'Unexpected WTC inputs.');
+        assert(strcmp(h.edit1.String,'LR04_0_2000ka_4kyr.txt') && ...
+            strcmp(h.edit2.String,'La2004_ETP_0_2000ka_4kyr.txt'),'Unexpected WTC inputs.');
         set(f,'Name','Acycle  |  WTC    ·    0–2000 ka    ·    Review parameters');
         initial=demoParams(h);
-        assert(initial.monte_carlo==300 && initial.min_period==4 && initial.phase_threshold==.7,...
+        assert(initial.monte_carlo==300 && initial.min_period==16 && initial.max_period==128 && initial.phase_threshold==.7,...
             'The initial review controls have changed.');
         waitFor(1.8);
         typeValue(h.edit11,'500','Monte Carlo pairs');
         typeValue(h.edit3,'8','Minimum displayed period  ·  kyr');
+        typeValue(h.edit4,'256','Maximum displayed period  ·  kyr');
         typeValue(h.edit10,'0.65','Phase arrows  ·  minimum R²');
         uicontrol(h.pushbutton2); drawnow;
         a=demoParams(h);
-        assert(a.monte_carlo==500 && a.min_period==8 && a.max_period==128 && ...
+        assert(a.monte_carlo==500 && a.min_period==8 && a.max_period==256 && ...
             a.phase_threshold==.65 && a.scale_step==.1 && a.padding && a.arrows && a.omega0==6,...
             'Review settings changed. Stopped before calculation.');
         set(f,'Name','Acycle  |  WTC    ·    Run by myself    ·    Scripted button press');
@@ -40,7 +41,8 @@ switch q.action
         assert(~isgraphics(f),'MATLAB could not finish the button action. Check its dialog.');
         d=active();
         assert(d.params.monte_carlo==500 && d.params.min_period==8 && ...
-            d.params.phase_threshold==.65 && isequal(d.cache.t(:),(0:2000)'),'Unexpected result.');
+            d.params.max_period==256 && d.params.phase_threshold==.65 && ...
+            d.cache.dt==4 && isequal(d.cache.t(:),(0:4:2000)'),'Unexpected result.');
         setappdata(main,'WTCOriginalMatrix',d.cache.Rsq);
         setappdata(main,'XWTOriginalMatrix',d.cache.Wxy);
         showResult(d);

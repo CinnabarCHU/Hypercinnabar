@@ -284,8 +284,19 @@ def main():
         q.setdefault('dataset','china_lr04')
         if q['dataset'] not in study['PAIRS']:raise ValueError('Unsupported dataset pair')
         if act=='download' and q['dataset']=='lr04':raise ValueError('LR04 is bundled; choose china_lr04 for NOAA.')
-        opts=validate({**{k:v for k,v in q.items() if k not in ('url','_choice','manual_files')},'action':'run'})
+        opts=validate({**{k:v for k,v in q.items() if k not in ('url','_choice','manual_files','step_kyr')},'action':'run'})
         prep=study['prepare'](ws,STATE,q,act)
+        if prep['stage']=='needs_interval':
+            return dict(status='completed',**prep)
+        if prep['stage']=='native':
+            rid=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ-')+uuid.uuid4().hex[:12]
+            out=ws/'.acycle'/'runs'/rid/'outputs'
+            if not out.resolve().is_relative_to(ws):raise ValueError('Unsafe preview directory')
+            out.mkdir(parents=True,exist_ok=False)
+            dest=out/'LR04_La04_ETP.png'
+            inputs=[study['read_xy'](ws,n)[0] for n in prep['native']['files']]
+            study['native_plot'](*inputs,dest)
+            prep.update(run_id=rid,artifacts={'png':str(dest)})
         if current() or show:
             try:prep['workspace_display']=perform(cfg,ws,{'action':'refresh'})
             except Exception as e:prep['workspace_display']={'warning':str(e)[:200]}
