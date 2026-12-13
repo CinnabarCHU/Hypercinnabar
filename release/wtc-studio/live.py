@@ -129,6 +129,45 @@ def view_native(page):
         if box:return box
         page.wait_for_timeout(125)
     return None
+def view_reading(page,answer):
+    # Frame the actual final text even if Harness has scrolled to an image.
+    # Read only text positions. Never edit the assistant's message or its DOM.
+    prose=re.sub(r'!\[[^\]]*\]\([^)]*\)','',answer)
+    locate=r"""answer => {
+      const root=[...document.querySelectorAll('[data-conversation-session]')].find(x=>x.getBoundingClientRect().width)
+      if(!root)return null
+      const norm=s=>s.toLowerCase().replace(/[^0-9a-z\u4e00-\u9fff]/g,'')
+      const text=norm(answer)
+      if(text.length<14)return null
+      const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[]
+      let shown='',node
+      while((node=walk.nextNode())){
+        const s=norm(node.textContent)
+        if(!s||!node.parentElement?.getClientRects().length)continue
+        const range=document.createRange()
+        range.selectNodeContents(node)
+        const rect=range.getBoundingClientRect()
+        if(rect.height<1||rect.width<1)continue
+        nodes.push({at:shown.length,top:rect.top,bottom:rect.bottom})
+        shown+=s
+      }
+      const a=shown.lastIndexOf(text.slice(0,14)),b=shown.lastIndexOf(text.slice(-12))
+      if(a<0)return null
+      const first=nodes.findLast(n=>n.at<=a)
+      const last=b<a?first:nodes.findLast(n=>n.at<=b+11)
+      return [Math.round(first.top),Math.round(last.bottom)]
+    }"""
+    page.wait_for_timeout(900)
+    pos=page.evaluate(locate,prose)
+    for _ in range(2):
+        if not pos or (pos[0]>=82 and pos[1]<=512):break
+        page.mouse.move(420,288)
+        page.mouse.wheel(0,pos[0]-96)
+        page.wait_for_timeout(650)
+        pos=page.evaluate(locate,prose)
+    page.mouse.move(14,60)
+    return pos
+
 def film(page,chrome,matlab,sid):
     recorder=start()
     ts=time.monotonic()
@@ -144,7 +183,7 @@ def film(page,chrome,matlab,sid):
         claim_start=time.monotonic()
         t=now()
         write(root/'state/start.json',dict(id=sid,name=take.name,issued=t,deadline=t+20000,expires=t+900000))
-        last=None;focus=None;preview=None
+        last=None;focus=None;preview=None;reading_bounds=None
         while time.monotonic()-ts<905:
             if recorder.poll()!=None:raise RuntimeError('Screen recorder ended before the take')
             if (state/'focus.json').exists():
@@ -163,6 +202,9 @@ def film(page,chrome,matlab,sid):
                         page.wait_for_timeout(500)
                         preview=view_native(page)
                         if preview:event('Native curves in chat')
+                    if s['stage']=='working' and s['index']==4:
+                        reading_bounds=view_reading(page,read(take/'Results/Reading.json')['answer'])
+                        if reading_bounds:event('Reading positioned')
                 if s['stage']=='done':break
                 if s['stage']=='failed':
                     detail=s['detail']
@@ -199,7 +241,7 @@ def film(page,chrome,matlab,sid):
     assert native['sha256']==hashlib.sha256((results/'Native.png').read_bytes()).hexdigest()
     assert check['default_kyr']==1 and source['step_kyr']==4 and source['aligned_rows']==501
     assert data['parameters']['max_period']==256 and data['review']['proposed']['max_period']==128
-    write(out/'Verified.json',dict(turns=4,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
+    write(out/'Verified.json',dict(turns=4,reading_bounds=reading_bounds,native_preview_px=preview,default_kyr=1,body_px=body_px,changed_session=True,keep_harness_visible=True,
           source=source,points=0,model=reading['model'],image_in_tool_result=reading['image_in_tool_result']))
     print('Four turns, 4 kyr WTC, matching image, image block:',reading['image_in_tool_result'],flush=True)
 def run():
